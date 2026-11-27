@@ -1,0 +1,7 @@
+# Claude Code tooling, not part of the project
+.agents/
+.claude/
+
+# OS files
+.DS_Store
+Thumbs.db
