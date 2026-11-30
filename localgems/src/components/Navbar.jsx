@@ -1,39 +1,52 @@
-import VibeFilterBar from './VibeFilterBar'
+import Wordmark from './Wordmark'
+import UserMenu from './UserMenu'
 
-function Navbar({ activeVibe, onChangeVibe, onAddGemClick, theme, onToggleTheme }) {
+function Navbar({ user, isAuthReady, onSignIn, onSignOut, onAddGemClick, theme, onToggleTheme }) {
+  const nextLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to night mode'
+
   return (
-    <nav className="navbar">
-      <div className="navbar-inner">
-        <span className="navbar-brand">LocalGems</span>
-        <div className="navbar-actions">
-          <VibeFilterBar activeVibe={activeVibe} onChangeVibe={onChangeVibe} />
-          <label
-            className="theme-switch"
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to night mode'}
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to night mode'}
-          >
-            <input type="checkbox" checked={theme === 'dark'} onChange={onToggleTheme} />
-            <span className="theme-switch-track">
-              <span className="theme-switch-thumb">
-                {theme === 'dark' ? (
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
-                    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4.5" />
-                    <path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8" />
-                  </svg>
-                )}
-              </span>
-            </span>
-          </label>
-          <button type="button" className="btn-primary" onClick={onAddGemClick}>
-            + Add a gem
+    <header className="site-header">
+      <nav className="nav-links" aria-label="Sections">
+        <a href="#discover">Discover</a>
+        <a href="#collection">The Gems</a>
+        <a href="#vibes">Vibes</a>
+      </nav>
+
+      <a href="#top" className="brand" aria-label="LocalGems, back to top">
+        <Wordmark size="header" />
+      </a>
+
+      <div className="nav-actions">
+        <button
+          type="button"
+          className="theme-btn"
+          onClick={onToggleTheme}
+          aria-label={nextLabel}
+          title={nextLabel}
+        >
+          {theme === 'dark' ? (
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" />
+              <path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7Z" />
+            </svg>
+          )}
+        </button>
+        {isAuthReady && (user ? (
+          <UserMenu user={user} onSignOut={onSignOut} />
+        ) : (
+          <button type="button" className="sign-in-link" onClick={onSignIn}>
+            Sign in
           </button>
-        </div>
+        ))}
+        <button type="button" className="btn-primary" onClick={onAddGemClick}>
+          Add a gem
+        </button>
       </div>
-    </nav>
+    </header>
   )
 }
 

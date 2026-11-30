@@ -1,0 +1,299 @@
+/* ==========================================================================
+   A gem's own page (#/gem/<id>): banner, story column, and a side card for
+   the score, your rating, the practical facts and the actions.
+   Uses the tokens defined in App.css.
+   ========================================================================== */
+
+/* cards are links now */
+a.gem-card-open {
+  color: inherit;
+  text-decoration: none;
+}
+
+.gem-page {
+  max-width: calc(1160px + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 18px var(--gutter) 0;
+  animation: rise 0.6s var(--ease) both;
+}
+
+/* ---------------------------------------------------------------- banner */
+
+.gem-banner {
+  position: relative;
+  aspect-ratio: 21 / 9;
+  min-height: 340px;
+  margin-top: 22px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(201, 163, 92, 0.2), transparent 65%),
+    #1d1813;
+}
+
+.gem-banner img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.7) contrast(1.06) brightness(0.84) sepia(0.26);
+  animation: settle 1.4s var(--ease) both;
+}
+
+.gem-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(10, 8, 6, 0) 35%, rgba(10, 8, 6, 0.9) 100%),
+    linear-gradient(90deg, rgba(10, 8, 6, 0.45), transparent 55%);
+  pointer-events: none;
+}
+
+.gem-banner-emoji {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 8%;
+  font-size: clamp(5rem, 12vw, 8rem);
+}
+
+.gem-banner-text {
+  position: absolute;
+  z-index: 1;
+  left: clamp(20px, 4vw, 48px);
+  right: clamp(20px, 4vw, 48px);
+  bottom: clamp(20px, 3.6vw, 40px);
+}
+
+.gem-banner-place {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #ddbd7e;
+}
+
+.gem-banner h1 {
+  margin: 8px 0 14px;
+  font-family: var(--serif);
+  font-size: clamp(2.6rem, 6vw, 4.6rem);
+  line-height: 1;
+  color: #f4ecdd;
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.5);
+}
+
+.gem-banner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+/* the banner is always dark, so its text keeps the night palette in light mode */
+.gem-banner .vibe-tag {
+  border-color: rgba(201, 163, 92, 0.55);
+  color: #ddbd7e;
+}
+
+.gem-banner .star-rating-number,
+.gem-banner .star-rating.is-empty,
+.gem-banner .star-rating-count {
+  color: #c4b69c;
+}
+
+/* ---------------------------------------------------------------- layout */
+
+.gem-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: clamp(28px, 5vw, 64px);
+  align-items: start;
+  margin-top: clamp(32px, 5vw, 56px);
+}
+
+.gem-lede {
+  font-family: var(--serif);
+  font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.gem-main .spot-detail-author {
+  margin-top: 26px;
+}
+
+.gem-section {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.gem-section h2,
+.gem-aside-block h2 {
+  margin-bottom: 14px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--gold-text);
+}
+
+.gem-note blockquote {
+  position: relative;
+  margin: 0;
+  padding: 4px 0 4px 26px;
+  border-left: 1px solid var(--gold);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.35rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.gem-main .spot-detail-menu li {
+  font-size: 1.25rem;
+}
+
+/* ------------------------------------------------------------- side card */
+
+.gem-aside {
+  position: sticky;
+  top: 24px;
+}
+
+.gem-card-panel {
+  padding: clamp(22px, 3vw, 30px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow:
+    inset 0 0 0 5px color-mix(in srgb, var(--surface) 88%, transparent),
+    inset 0 0 0 6px var(--line),
+    0 30px 60px -34px rgba(0, 0, 0, 0.8);
+}
+
+.gem-score {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gem-score-number {
+  font-family: var(--serif);
+  font-size: 3.4rem;
+  line-height: 1;
+  color: var(--gold-text);
+}
+
+.gem-score-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.gem-score-detail .star-rating-number {
+  display: none; /* the big number already says it */
+}
+
+.gem-score-empty {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.2rem;
+  color: var(--text);
+}
+
+.gem-aside-block {
+  margin: 0;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.gem-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gem-facts dt {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold-text);
+}
+
+.gem-facts dd {
+  margin: 4px 0 0;
+  color: var(--text);
+}
+
+.gem-aside-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding-top: 20px;
+}
+
+.gem-remove {
+  align-self: center;
+}
+
+.gem-remove-confirm {
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: var(--radius);
+  text-align: center;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.gem-remove-confirm div {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.gem-remove-confirm button {
+  padding: 10px 16px;
+}
+
+/* ---------------------------------------------------------------- related */
+
+.gem-related {
+  margin-top: clamp(64px, 9vw, 110px);
+}
+
+.gem-related .section-title {
+  margin-bottom: 36px;
+}
+
+/* ------------------------------------------------------------ responsive */
+
+@media (max-width: 900px) {
+  .gem-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gem-aside {
+    position: static;
+    order: -1; /* score and actions first on small screens */
+  }
+}
+
+@media (max-width: 640px) {
+  .gem-banner {
+    aspect-ratio: 4 / 5;
+    min-height: 0;
+  }
+}

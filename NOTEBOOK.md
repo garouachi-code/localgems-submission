@@ -50,7 +50,7 @@ App <──read/write──► localStorage (spots + favourites)
 
 - [x] Write 8–10 sample spots as a seed array in `src/data/spots.js`
 - [x] Decide the `favourites` shape (array of ids) in localStorage
-- [x] Agree on prop names/types for each component before coding
+- [x] Agree on prop names/types for each component before coding  
 
 ---
 

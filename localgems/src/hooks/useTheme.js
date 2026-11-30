@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-const STORAGE_KEY = 'localgems-theme'
+// v2: the redesign starts everyone on the night palette, whatever they picked before.
+const STORAGE_KEY = 'localgems-theme-v2'
 
 function getInitialTheme() {
   try {
@@ -9,7 +10,8 @@ function getInitialTheme() {
   } catch {
     // ignore — fall through to system preference
   }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  // The night palette is the house look; light is the ivory alternative.
+  return 'dark'
 }
 
 export function useTheme() {

@@ -1,0 +1,89 @@
+import { Router } from 'express'
+import bcrypt from 'bcryptjs'
+import { usersCollection } from '../db.js'
+import { startSession, endSession, toPublicUser, asyncRoute } from '../auth.js'
+import { USERNAME_RE, EMAIL_RE, MIN_PASSWORD, LIMITS, messageForDuplicate } from '../validation.js'
+
+export const router = Router()
+
+
+// POST /api/auth/register — create an account and sign it in
+router.post('/register', asyncRoute(async (req, res) => {
+  const username = String(req.body.username ?? '').trim().toLowerCase()
+  const email = String(req.body.email ?? '').trim().toLowerCase()
+  const displayName = String(req.body.displayName ?? '').trim() || username
+  const password = String(req.body.password ?? '')
+
+  if (!USERNAME_RE.test(username)) {
+    return res.status(400).json({ error: 'Username must be 3–20 characters: letters, numbers or _.' })
+  }
+  if (!EMAIL_RE.test(email)) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' })
+  }
+  if (password.length < MIN_PASSWORD) {
+    return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters.` })
+  }
+  if (displayName.length > LIMITS.displayName) {
+    return res.status(400).json({ error: `Display name must be ${LIMITS.displayName} characters or fewer.` })
+  }
+
+  const user = {
+    username,
+    email,
+    displayName,
+    passwordHash: await bcrypt.hash(password, 12),
+    bio: '',
+    location: '',
+    avatar: null,
+    favourites: [],
+    sessionVersion: 0,
+    createdAt: new Date(),
+  }
+
+  try {
+    const result = await usersCollection.insertOne(user)
+    user._id = result.insertedId
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ error: messageForDuplicate(error) })
+    }
+    throw error
+  }
+
+  startSession(res, user)
+  res.status(201).json({ user: toPublicUser(user) })
+}))
+
+// POST /api/auth/login — sign in with email or username + password
+router.post('/login', asyncRoute(async (req, res) => {
+  const identifier = String(req.body.identifier ?? '').trim().toLowerCase()
+  const password = String(req.body.password ?? '')
+
+  if (!identifier || !password) {
+    return res.status(400).json({ error: 'Enter your email or username and your password.' })
+  }
+
+  const user = await usersCollection.findOne(
+    identifier.includes('@') ? { email: identifier } : { username: identifier },
+  )
+
+  // Same message whether the account exists or not, so the form can't be used
+  // to find out which emails are registered.
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    return res.status(401).json({ error: 'Wrong email/username or password.' })
+  }
+
+  startSession(res, user)
+  res.json({ user: toPublicUser(user) })
+}))
+
+// POST /api/auth/logout — end the session
+router.post('/logout', (req, res) => {
+  endSession(res)
+  res.status(204).end()
+})
+
+// GET /api/auth/me — who is signed in (user is null for visitors)
+router.get('/me', (req, res) => {
+  res.json({ user: req.user ? toPublicUser(req.user) : null })
+})

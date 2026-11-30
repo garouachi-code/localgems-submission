@@ -1,61 +1,78 @@
 import { useState } from 'react'
 import StarRating from './StarRating'
+import Avatar from './Avatar'
+import { sizedImage } from '../data/images'
+import { gemHref } from '../hooks/useRoute'
 
-function SpotCard({ spot, isFavourite, onToggleFavourite, onRemoveSpot, onOpenDetail }) {
+// onOpenDetail is accepted for compatibility; the card is a plain link to the gem's page.
+function SpotCard({ spot, isFavourite, onToggleFavourite, onRemoveSpot }) {
   const [confirmingRemove, setConfirmingRemove] = useState(false)
 
   return (
-    <article className="spot-card">
-      <button
-        type="button"
-        className={`favourite-btn${isFavourite ? ' is-active' : ''}`}
-        onClick={() => onToggleFavourite(spot.id)}
-        aria-pressed={isFavourite}
-        aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'}
-      >
-        {isFavourite ? '♥' : '♡'}
-      </button>
-      <button
-        type="button"
-        className="remove-btn"
-        onClick={() => setConfirmingRemove(true)}
-        aria-label={`Remove ${spot.name}`}
-        title="Remove this spot"
-      >
-        ✕
-      </button>
-
+    <article className="gem-card">
       {confirmingRemove ? (
-        <div className="spot-card-body">
-          <div className="confirm-remove">
-            <p>Remove this spot? This can't be undone.</p>
-            <div className="confirm-remove-actions">
-              <button type="button" className="btn-secondary" onClick={() => setConfirmingRemove(false)}>
-                Cancel
-              </button>
-              <button type="button" className="btn-danger" onClick={() => onRemoveSpot(spot.id)}>
-                Remove
-              </button>
-            </div>
+        <div className="confirm-remove">
+          <p className="confirm-remove-title">Remove {spot.name}?</p>
+          <p>This can&rsquo;t be undone.</p>
+          <div className="confirm-remove-actions">
+            <button type="button" className="btn-secondary" onClick={() => setConfirmingRemove(false)}>
+              Keep it
+            </button>
+            <button type="button" className="btn-danger" onClick={() => onRemoveSpot(spot.id)}>
+              Remove
+            </button>
           </div>
         </div>
       ) : (
-        <button type="button" className="spot-card-clickable" onClick={() => onOpenDetail(spot)}>
-          {spot.imageUrl && (
-            <div className="spot-card-media">
-              <img src={spot.imageUrl} alt={spot.name} loading="lazy" />
+        <>
+          <a className="gem-card-open" href={gemHref(spot.id)}>
+            <div className="gem-card-media">
+              {spot.imageUrl ? (
+                <img src={sizedImage(spot.imageUrl, 800, 600)} alt="" loading="lazy" />
+              ) : (
+                <span className="gem-card-emoji" aria-hidden="true">{spot.emoji}</span>
+              )}
+              <div className="gem-card-caption">
+                <h3>{spot.name}</h3>
+                <p>{spot.neighbourhood}</p>
+              </div>
             </div>
-          )}
+            <div className="gem-card-body">
+              <div className="gem-card-meta">
+                <StarRating rating={spot.rating} count={spot.ratingCount} />
+                <span className={`vibe-tag vibe-${spot.vibe}`}>{spot.vibe}</span>
+              </div>
+              <p className="gem-card-description">{spot.description}</p>
+              {spot.author && (
+                <p className="gem-card-author">
+                  <Avatar person={spot.author} size={22} />
+                  Shared by <span>@{spot.author.username}</span>
+                </p>
+              )}
+            </div>
+          </a>
 
-          <div className="spot-card-body">
-            {!spot.imageUrl && <div className="spot-card-emoji">{spot.emoji}</div>}
-            <h3>{spot.name}</h3>
-            <p className="spot-card-neighbourhood">{spot.neighbourhood}</p>
-            <StarRating rating={spot.rating} />
-            <span className={`vibe-tag vibe-${spot.vibe}`}>{spot.vibe}</span>
-            <p className="spot-card-description">{spot.description}</p>
-          </div>
-        </button>
+          <button
+            type="button"
+            className={`favourite-btn${isFavourite ? ' is-active' : ''}`}
+            onClick={() => onToggleFavourite(spot.id)}
+            aria-pressed={isFavourite}
+            aria-label={isFavourite ? `Remove ${spot.name} from favourites` : `Add ${spot.name} to favourites`}
+          >
+            {isFavourite ? '♥' : '♡'}
+          </button>
+          {spot.canDelete && (
+            <button
+              type="button"
+              className="remove-btn"
+              onClick={() => setConfirmingRemove(true)}
+              aria-label={`Remove ${spot.name}`}
+              title="Remove this gem"
+            >
+              ✕
+            </button>
+          )}
+        </>
       )}
     </article>
   )

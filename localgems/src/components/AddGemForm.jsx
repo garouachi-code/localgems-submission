@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { VIBES } from '../data/spots'
+import StarInput from './StarInput'
 
 const emptyForm = {
   name: '',
@@ -11,7 +12,7 @@ const emptyForm = {
   address: '',
   notes: '',
   menu: '',
-  rating: '',
+  rating: null, // your own stars (1–5), saved as the first rating
   hours: '',
 }
 
@@ -39,14 +40,6 @@ function AddGemForm({ isOpen, onClose, onAddSpot }) {
       return
     }
 
-    if (form.rating.trim()) {
-      const parsed = Number(form.rating)
-      if (Number.isNaN(parsed) || parsed < 0 || parsed > 5) {
-        setError('Rating must be a number between 0 and 5.')
-        return
-      }
-    }
-
     try {
       await onAddSpot({
         name: form.name.trim(),
@@ -58,14 +51,14 @@ function AddGemForm({ isOpen, onClose, onAddSpot }) {
         address: form.address.trim(),
         notes: form.notes.trim(),
         menu: form.menu.split('\n').map((line) => line.trim()).filter(Boolean),
-        rating: form.rating.trim(),
+        rating: form.rating ?? '',
         hours: form.hours.trim(),
       })
       setForm(emptyForm)
       setError('')
       onClose()
-    } catch {
-      setError('Could not save this gem — please try again.')
+    } catch (err) {
+      setError(err.message || 'Could not save this gem — please try again.')
     }
   }
 
@@ -121,13 +114,18 @@ function AddGemForm({ isOpen, onClose, onAddSpot }) {
             <textarea name="menu" value={form.menu} onChange={handleChange} rows={3} placeholder={"Mint tea — 5 TND\nPastries — 4 TND"} />
           </label>
           <label>
-            Rating (optional, 0–5)
-            <input name="rating" value={form.rating} onChange={handleChange} placeholder="4.5" inputMode="decimal" />
-          </label>
-          <label>
             Hours (optional)
             <input name="hours" value={form.hours} onChange={handleChange} placeholder="9:00 – 18:00 daily" />
           </label>
+          <div className="form-field is-wide">
+            <span className="form-field-label">Your rating (optional)</span>
+            <StarInput
+              value={form.rating}
+              onChange={(stars) => setForm((current) => ({ ...current, rating: stars }))}
+              label="Your rating for this gem"
+              size="medium"
+            />
+          </div>
 
           {error && <p className="form-error">{error}</p>}
 
