@@ -1,0 +1,53 @@
+/* Validation feedback for the add / edit gem form */
+
+.modal form label .field-error {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--danger);
+}
+
+.modal form label .field-counter {
+  align-self: flex-end;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.modal form label .field-counter.is-over {
+  color: var(--danger);
+}
+
+.modal input[aria-invalid='true'],
+.modal select[aria-invalid='true'],
+.modal textarea[aria-invalid='true'] {
+  border-bottom-color: var(--danger);
+}
+
+.modal form .form-error:first-child {
+  margin-bottom: -4px;
+}
+
+/* small spinner inside the submit button while saving */
+.btn-spinner {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 8px;
+  vertical-align: -0.1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+}
+
+@keyframes btn-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-spinner { animation-duration: 2s; }
+}

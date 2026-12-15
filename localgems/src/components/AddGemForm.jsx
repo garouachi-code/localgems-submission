@@ -1,8 +1,10 @@
-import { Suspense, lazy, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { VIBES } from '../data/spots'
 import { fileToGemPhoto } from '../data/photo'
 import StarInput from './StarInput'
 import { sizedImage } from '../data/images'
+import { GEM_LIMITS, validateGem } from '../data/validateGem'
+import './add-gem-form.css'
 
 // Leaflet loads only when the form is opened
 const LocationPicker = lazy(() => import('./LocationPicker'))
@@ -22,6 +24,9 @@ const emptyForm = {
   location: null, // { lat, lng } from the map, or null
   keepPhoto: false, // editing: keep the photo the gem already has
 }
+
+// Fields in the order they appear, so focus goes to the topmost invalid one
+const FIELD_ORDER = ['name', 'neighbourhood', 'vibe', 'emoji', 'description', 'address', 'notes', 'menu', 'hours']
 
 // The form, filled in with a gem that's being edited.
 function formFromSpot(spot) {
@@ -50,9 +55,52 @@ function AddGemForm({ isOpen, onClose, onSave, spot = null }) {
   const [photoStatus, setPhotoStatus] = useState('idle') // 'idle' | 'preparing'
   const [isDragging, setIsDragging] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [touched, setTouched] = useState({}) // fields the user has left (or tried to submit)
   const fileInput = useRef(null)
+  const errorBox = useRef(null)
+
+  // bring a server / photo error into view if the form was scrolled down
+  useEffect(() => {
+    if (error) errorBox.current?.scrollIntoView({ block: 'nearest' })
+  }, [error])
 
   if (!isOpen) return null
+
+  // rules live in validateGem; an error only shows once its field was touched
+  const errors = validateGem(form)
+  const shown = (field) => (touched[field] ? errors[field] : undefined)
+
+  const nearLimit = (field) => field in GEM_LIMITS && form[field].length >= GEM_LIMITS[field] * 0.8
+
+  // props shared by every validated field: error styling, a11y links, blur tracking
+  function fieldProps(field) {
+    return {
+      name: field,
+      value: form[field],
+      onChange: handleChange,
+      onBlur: () => setTouched((current) => ({ ...current, [field]: true })),
+      'aria-invalid': shown(field) ? 'true' : undefined,
+      'aria-describedby': [shown(field) && `${field}-error`, nearLimit(field) && `${field}-count`]
+        .filter(Boolean).join(' ') || undefined,
+      maxLength: GEM_LIMITS[field],
+    }
+  }
+
+  function fieldError(field) {
+    return shown(field) && <span id={`${field}-error`} className="field-error" role="alert">{errors[field]}</span>
+  }
+
+  // character counter, only once the text is near the limit
+  function counter(field) {
+    if (!nearLimit(field)) return null
+    const length = form[field].length
+    const max = GEM_LIMITS[field]
+    return (
+      <span id={`${field}-count`} className={`field-counter${length >= max ? ' is-over' : ''}`}>
+        {length} / {max}
+      </span>
+    )
+  }
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -96,11 +144,16 @@ function AddGemForm({ isOpen, onClose, onSave, spot = null }) {
     event.preventDefault()
     if (isSaving || photoStatus === 'preparing') return
 
-    if (!form.name.trim() || !form.neighbourhood.trim() || !form.description.trim()) {
-      setError('Please fill in name, neighbourhood and description.')
+    // show every error, then jump to the first invalid field
+    const invalid = FIELD_ORDER.filter((field) => errors[field])
+    if (invalid.length > 0) {
+      setTouched(Object.fromEntries(invalid.map((field) => [field, true])))
+      setError('')
+      event.currentTarget.elements[invalid[0]]?.focus()
       return
     }
 
+    setError('')
     setIsSaving(true)
     try {
       const details = {
@@ -124,6 +177,7 @@ function AddGemForm({ isOpen, onClose, onSave, spot = null }) {
       }
       await onSave(details)
       if (!isEditing) setForm(emptyForm)
+      setTouched({})
       setError('')
       onClose()
     } catch (err) {
@@ -143,18 +197,22 @@ function AddGemForm({ isOpen, onClose, onSave, spot = null }) {
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="gem-form-title">{isEditing ? 'Edit gem' : 'Add a gem'}</h2>
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate aria-busy={isSaving}>
+          {/* server and photo errors appear here, at the top of the form */}
+          {error && <p ref={errorBox} className="form-error" role="alert">{error}</p>}
           <label>
             Name
-            <input name="name" value={form.name} onChange={handleChange} />
+            <input {...fieldProps('name')} required />
+            {fieldError('name')}
           </label>
           <label>
             Neighbourhood
-            <input name="neighbourhood" value={form.neighbourhood} onChange={handleChange} />
+            <input {...fieldProps('neighbourhood')} required />
+            {fieldError('neighbourhood')}
           </label>
           <label>
             Vibe
-            <select name="vibe" value={form.vibe} onChange={handleChange}>
+            <select name="vibe" value={form.vibe} onChange={handleChange} required>
               {VIBES.map((vibe) => (
                 <option key={vibe} value={vibe}>{vibe}</option>
               ))}
@@ -162,7 +220,8 @@ function AddGemForm({ isOpen, onClose, onSave, spot = null }) {
           </label>
           <label>
             Emoji (optional)
-            <input name="emoji" value={form.emoji} onChange={handleChange} placeholder="📍" />
+            <input {...fieldProps('emoji')} placeholder="📍" />
+            {fieldError('emoji')}
           </label>
           <div className="form-field is-wide">
             <span className="form-field-label">Photo (optional)</span>
@@ -204,11 +263,15 @@ function AddGemForm({ isOpen, onClose, onSave, spot = null }) {
           </div>
           <label>
             Description
-            <textarea name="description" value={form.description} onChange={handleChange} rows={3} />
+            <textarea {...fieldProps('description')} rows={3} required />
+            {fieldError('description')}
+            {counter('description')}
           </label>
           <label>
             Address (optional)
-            <input name="address" value={form.address} onChange={handleChange} placeholder="Street, neighbourhood" />
+            <input {...fieldProps('address')} placeholder="Street, neighbourhood" />
+            {fieldError('address')}
+            {counter('address')}
           </label>
           <div className="form-field is-wide">
             <span className="form-field-label">On the map (optional)</span>
@@ -222,15 +285,20 @@ function AddGemForm({ isOpen, onClose, onSave, spot = null }) {
           </div>
           <label>
             Insider note (optional)
-            <textarea name="notes" value={form.notes} onChange={handleChange} rows={2} placeholder="A tip only locals would know" />
+            <textarea {...fieldProps('notes')} rows={2} placeholder="A tip only locals would know" />
+            {fieldError('notes')}
+            {counter('notes')}
           </label>
           <label>
             Menu (optional, one item per line)
-            <textarea name="menu" value={form.menu} onChange={handleChange} rows={3} placeholder={"Mint tea — 5 TND\nPastries — 4 TND"} />
+            <textarea {...fieldProps('menu')} rows={3} placeholder={"Mint tea — 5 TND\nPastries — 4 TND"} />
+            {fieldError('menu')}
           </label>
           <label>
             Hours (optional)
-            <input name="hours" value={form.hours} onChange={handleChange} placeholder="9:00 – 18:00 daily" />
+            <input {...fieldProps('hours')} placeholder="9:00 – 18:00 daily" />
+            {fieldError('hours')}
+            {counter('hours')}
           </label>
           {!isEditing && (
             <div className="form-field is-wide">
@@ -244,11 +312,10 @@ function AddGemForm({ isOpen, onClose, onSave, spot = null }) {
             </div>
           )}
 
-          {error && <p className="form-error">{error}</p>}
-
           <div className="modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={isSaving || photoStatus === 'preparing'}>
+              {isSaving && <span className="btn-spinner" aria-hidden="true" />}
               {isSaving ? 'Saving…' : isEditing ? 'Save changes' : 'Add gem'}
             </button>
           </div>

@@ -1,0 +1,50 @@
+/* ==========================================================================
+   Routing: the active link in the navigation, and the 404 page.
+   Uses the tokens defined in App.css.
+   ========================================================================== */
+
+/* NavLink adds .active (and aria-current="page") to the link for the open page:
+   keep its gold underline showing, like the hover state */
+.nav-links a.active {
+  color: var(--gold-text);
+}
+
+.nav-links a.active::after {
+  transform: scaleX(1);
+}
+
+.nav-feed-btn.active {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+
+.user-menu-item.active {
+  color: var(--gold-text);
+}
+
+/* ------------------------------------------------------------------ 404 */
+
+.not-found {
+  padding-top: clamp(32px, 6vw, 72px);
+  text-align: center;
+}
+
+.not-found-code {
+  font-family: var(--serif);
+  font-size: clamp(4.5rem, 12vw, 8rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--gold);
+  opacity: 0.8;
+}
+
+.not-found-path {
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 0.9em;
+  color: var(--ink);
+  word-break: break-all;
+}

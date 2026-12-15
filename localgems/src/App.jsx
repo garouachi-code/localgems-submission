@@ -1,32 +1,30 @@
-import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Route, Routes, useLocation, useNavigate } from 'react-router'
 import { fetchSpots, createSpot, toggleSpotFavourite, deleteSpot, rateSpot, clearSpotRating, reportContent, updateSpot } from './data/api'
-import { DEFAULT_SORT, SORTS, NEEDS_POSITION, searchSpots, sortSpots } from './data/search'
-import { distanceKm } from './data/geo'
+import { DEFAULT_SORT, SORTS, NEEDS_POSITION } from './data/search'
 import { usePosition } from './hooks/usePosition'
 import { useTheme } from './hooks/useTheme'
 import { useToasts } from './hooks/useToasts'
 import { useAuth } from './hooks/useAuth'
-import { useRoute, gemHref } from './hooks/useRoute'
+import { gemPath } from './routes/paths'
+import { useGoToSection } from './routes/useGoToSection'
+import { RequireAuth, RequireAdmin } from './routes/ProtectedRoute'
+import ScrollManager from './routes/ScrollManager'
+import GemRoute from './routes/GemRoute'
+import ProfileRoute from './routes/ProfileRoute'
+import ResetPasswordRoute from './routes/ResetPasswordRoute'
 import Navbar from './components/Navbar'
-import FeaturedGem from './components/FeaturedGem'
-import Pillars from './components/Pillars'
-import VibeFilterBar from './components/VibeFilterBar'
-import CollectionToolbar from './components/CollectionToolbar'
-import SpotGrid from './components/SpotGrid'
-import StateMessage from './components/StateMessage'
-import { SpotGridSkeleton } from './components/Skeletons'
-import VibeShowcase from './components/VibeShowcase'
+import HomePage from './components/HomePage'
+import NotFoundPage from './components/NotFoundPage'
+import { AccountSkeleton } from './components/Skeletons'
 import Footer from './components/Footer'
 import AddGemForm from './components/AddGemForm'
 import AuthModal from './components/AuthModal'
 import ToastStack from './components/ToastStack'
-import SpotPage from './components/SpotPage'
 import AccountPage from './components/AccountPage'
 import ReportDialog from './components/ReportDialog'
 import ModerationPage from './components/ModerationPage'
 import FeedPage from './components/FeedPage'
-import ProfilePage from './components/ProfilePage'
-import ResetPasswordPage from './components/ResetPasswordPage'
 import './App.css'
 import './account.css'
 import './ratings.css'
@@ -37,9 +35,10 @@ import './moderation.css'
 import './map.css'
 import './gallery.css'
 import './feed.css'
+import './routing.css'
 
-// Leaflet loads only when someone switches to the map
-const GemMap = lazy(() => import('./components/GemMap'))
+// Routes that redirect signed-out visitors (see routes/ProtectedRoute.jsx)
+const MEMBERS_ONLY = ['/account', '/moderation']
 
 function App() {
   const [spots, setSpots] = useState([])
@@ -51,15 +50,15 @@ function App() {
   })
   const [view, setView] = useState(() => (localStorage.getItem('localgems-view') === 'map' ? 'map' : 'grid'))
   const { position, locate } = usePosition()
-  // filter with the latest typed text without making typing itself feel slow
-  const deferredQuery = useDeferredValue(query)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [reportTarget, setReportTarget] = useState(null) // null, or { type, id, label }
   const [editingSpot, setEditingSpot] = useState(null) // the gem whose edit form is open
   const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
   const { theme, toggleTheme } = useTheme()
   const { toasts, showToast } = useToasts()
-  const { route, goTo } = useRoute()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const goToSection = useGoToSection()
 
   // Spots come back shaped for whoever is signed in (their favourites, what they
   // may remove), so they're reloaded whenever someone signs in or out.
@@ -82,41 +81,32 @@ function App() {
     loadSpots()
   }, [loadSpots])
 
+  // A route guard sent the visitor here (see routes/ProtectedRoute.jsx):
+  //   signIn: open the sign-in window; once signed in, go back to the page
+  //           they asked for (state.from)
+  //   notice: say why they were turned away
+  // Each redirect is handled once (the ref remembers it), so a re-render or
+  // React's development double-run doesn't show the toast twice.
+  const { requireAuth } = auth
+  const handledRedirect = useRef(null)
+  useEffect(() => {
+    const { from, signIn, notice, reason } = location.state ?? {}
+    if ((!signIn && !notice) || handledRedirect.current === location.key) return
+    handledRedirect.current = location.key
+    // forget the redirect, so reloading the page doesn't repeat it
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+    if (notice) showToast(notice)
+    if (signIn) {
+      const back = from ? { pathname: from.pathname, search: from.search } : '/'
+      requireAuth(() => navigate(back, { replace: true }), reason)
+    }
+  }, [location, requireAuth, showToast, navigate])
+
   // "Try again" after the collection failed to load: show the skeletons again.
   function retrySpots() {
     setStatus('loading')
     loadSpots()
   }
-
-  // Gem of the week: the best-rated gem (ties go to the one more people rated).
-  // Until anyone has rated, fall back to the hand-picked one, then any with a photo.
-  const bestRated = spots
-    .filter((spot) => spot.ratingCount > 0)
-    .sort((a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount)[0]
-  const featuredSpot = bestRated
-    ?? spots.find((spot) => spot.isFeatured)
-    ?? spots.find((spot) => spot.imageUrl)
-  const pageSpot = route.name === 'gem' ? spots.find((spot) => spot.id === route.id) ?? null : null
-  // "More like this" on a gem's page: same vibe, best rated first
-  const relatedSpots = pageSpot
-    ? spots
-      .filter((spot) => spot.vibe === pageSpot.vibe && spot.id !== pageSpot.id)
-      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-      .slice(0, 3)
-    : []
-  // The collection as shown: vibe filter, then search, then the chosen order.
-  // Once the visitor has shared where they are, every gem on the map knows how far it is.
-  const visibleSpots = useMemo(() => {
-    const inVibe = activeVibe === 'all' ? spots : spots.filter((spot) => spot.vibe === activeVibe)
-    const found = searchSpots(inVibe, deferredQuery)
-    const measured = position
-      ? found.map((spot) => (spot.location ? { ...spot, distanceKm: distanceKm(position, spot.location) } : spot))
-      : found
-    return sortSpots(measured, sort)
-  }, [spots, activeVibe, deferredQuery, sort, position])
-  const unmappedCount = visibleSpots.filter((spot) => !spot.location).length
-  const isSearching = deferredQuery.trim() !== ''
-  const isFiltered = isSearching || activeVibe !== 'all'
 
   // "Nearest to me" asks the browser where the visitor is first; if they say
   // no (or it can't tell), the previous order stays. That choice isn't
@@ -142,11 +132,6 @@ function App() {
     localStorage.setItem('localgems-view', next)
   }
 
-  function clearFilters() {
-    setQuery('')
-    setActiveVibe('all')
-  }
-
   // Runs a server action; if the session has quietly expired, asks the visitor
   // to sign in again and then retries the same action.
   async function withSession(action, reason) {
@@ -160,11 +145,6 @@ function App() {
       }
       showToast(error.message || 'Something went wrong')
     }
-  }
-
-  function handleSelectVibe(vibe) {
-    setActiveVibe(vibe)
-    document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' })
   }
 
   function handleAddGemClick() {
@@ -208,6 +188,11 @@ function App() {
     setSpots((current) => current.map((spot) => (spot.id === updated.id ? updated : spot)))
   }
 
+  // a few fields changed (a new cover, the comment count): merge them into that gem
+  function patchSpot(id, changes) {
+    setSpots((current) => current.map((spot) => (spot.id === id ? { ...spot, ...changes } : spot)))
+  }
+
   function handleRate(id, stars) {
     const reason = 'Sign in to rate the gems you’ve visited.'
     auth.requireAuth(
@@ -230,7 +215,8 @@ function App() {
     withSession(async () => {
       await deleteSpot(id)
       setSpots((current) => current.filter((spot) => spot.id !== id))
-      if (route.name === 'gem' && route.id === id) goTo('#collection')
+      // the page you were reading is gone: back to the collection
+      if (location.pathname === gemPath(id)) goToSection('collection')
       showToast('Gem removed')
     }, 'Sign in to manage your gems.')
   }
@@ -267,6 +253,9 @@ function App() {
   }
 
   async function handleLogout() {
+    // signing out on a members-only page goes home first, so the route guard
+    // doesn't treat it as "signed out, please sign in" and open the sign-in window
+    if (MEMBERS_ONLY.includes(location.pathname)) navigate('/')
     await auth.logout()
     showToast('Signed out')
   }
@@ -278,10 +267,12 @@ function App() {
     await loadSpots()
   }
 
+  // Leaving the account page happens in the same update as forgetting the
+  // user, so the route guard never sees "signed out on /account".
   async function handleSignedOutEverywhere() {
+    goToSection('discover')
     auth.handleSessionExpired()
     await loadSpots()
-    goTo('#discover')
     showToast('Signed out on all devices')
   }
 
@@ -289,25 +280,39 @@ function App() {
   async function handlePasswordReset(user) {
     auth.setCurrentUser(user)
     await loadSpots()
-    goTo('#discover')
+    goToSection('discover')
     showToast('Password changed. You’re signed in.')
   }
 
   async function handleAccountDeleted() {
+    goToSection('discover')
     auth.handleSessionExpired()
     await loadSpots()
-    goTo('#discover')
     showToast('Your account has been deleted')
   }
 
   const cardHandlers = {
     onToggleFavourite: handleToggleFavourite,
     onRemoveSpot: handleRemoveSpot,
-    onOpenDetail: (spot) => goTo(gemHref(spot.id)),
+    onOpenDetail: (spot) => navigate(gemPath(spot.id)),
   }
+
+  // what the gallery and the comments need to act for the signed-in member
+  const sessionProps = {
+    user: auth.user,
+    requireAuth: auth.requireAuth,
+    run: withSession,
+    notify: showToast,
+    onReport: handleReport,
+  }
+
+  // shown by the route guards while we ask the server who is signed in
+  const checkingSession = <main className="account" aria-busy="true"><AccountSkeleton /></main>
 
   return (
     <div className="page" id="top">
+      <ScrollManager />
+
       <Navbar
         user={auth.user}
         isAuthReady={auth.isReady}
@@ -318,213 +323,118 @@ function App() {
         onToggleTheme={toggleTheme}
       />
 
-      {route.name === 'gem' ? (
-        <SpotPage
-          key={route.id}
-          spot={pageSpot}
-          status={status}
-          onRetry={retrySpots}
-          related={relatedSpots}
-          onToggleFavourite={handleToggleFavourite}
-          onRate={handleRate}
-          onClearRating={handleClearRating}
-          onRemove={handleRemoveSpot}
-          onReport={handleReport}
-          onEdit={setEditingSpot}
-          cardHandlers={cardHandlers}
-          galleryProps={{
-            user: auth.user,
-            requireAuth: auth.requireAuth,
-            run: withSession,
-            notify: showToast,
-            onReport: handleReport,
-            // a new cover or photo count shows on the banner and the cards straight away
-            onSpotChange: (changes) => setSpots((current) => current.map((spot) => (
-              spot.id === route.id ? { ...spot, ...changes } : spot
-            ))),
-          }}
-          commentsProps={{
-            user: auth.user,
-            requireAuth: auth.requireAuth,
-            run: withSession,
-            notify: showToast,
-            onReport: handleReport,
-            onCountChange: (count) => setSpots((current) => current.map((spot) => (
-              spot.id === route.id ? { ...spot, commentCount: count } : spot
-            ))),
-          }}
+      <Routes>
+        {/* static routes */}
+        <Route
+          path="/"
+          element={(
+            <HomePage
+              spots={spots}
+              status={status}
+              onRetry={retrySpots}
+              onAddGem={handleAddGemClick}
+              cardHandlers={cardHandlers}
+              query={query}
+              onQueryChange={setQuery}
+              activeVibe={activeVibe}
+              onChangeVibe={setActiveVibe}
+              sort={sort}
+              onSortChange={handleSortChange}
+              view={view}
+              onViewChange={handleViewChange}
+              position={position}
+            />
+          )}
         />
-      ) : route.name === 'reset' ? (
-        <ResetPasswordPage
-          key={route.token ?? 'none'}
-          token={route.token}
-          onDone={handlePasswordReset}
-          onRequestNew={() => auth.openSignIn('forgot')}
+        <Route
+          path="/feed"
+          element={(
+            <FeedPage
+              user={auth.user}
+              spots={spots}
+              requireAuth={auth.requireAuth}
+              run={withSession}
+              notify={showToast}
+              onToggleFavourite={handleToggleFavourite}
+              onAddGem={handleAddGemClick}
+              onCommentAdded={(spotId) => setSpots((current) => current.map((spot) => (
+                spot.id === spotId ? { ...spot, commentCount: (spot.commentCount ?? 0) + 1 } : spot
+              )))}
+            />
+          )}
         />
-      ) : route.name === 'profile' ? (
-        <ProfilePage
-          key={route.username}
-          username={route.username}
-          currentUser={auth.user}
-          spots={spots}
-          spotsStatus={status}
-          cardHandlers={cardHandlers}
+        <Route
+          path="/reset-password"
+          element={<ResetPasswordRoute onDone={handlePasswordReset} onRequestNew={() => auth.openSignIn('forgot')} />}
         />
-      ) : route.name === 'feed' ? (
-        <FeedPage
-          user={auth.user}
-          spots={spots}
-          requireAuth={auth.requireAuth}
-          run={withSession}
-          notify={showToast}
-          onToggleFavourite={handleToggleFavourite}
-          onAddGem={handleAddGemClick}
-          onCommentAdded={(spotId) => setSpots((current) => current.map((spot) => (
-            spot.id === spotId ? { ...spot, commentCount: (spot.commentCount ?? 0) + 1 } : spot
-          )))}
-        />
-      ) : route.name === 'moderation' ? (
-        <ModerationPage
-          user={auth.user}
-          isAuthReady={auth.isReady}
-          onSignIn={auth.openSignIn}
-          run={withSession}
-          notify={showToast}
-          onContentRemoved={loadSpots}
-        />
-      ) : route.name === 'account' ? (
-        <AccountPage
-          user={auth.user}
-          isAuthReady={auth.isReady}
-          spots={spots}
-          spotsStatus={status}
-          onSignIn={auth.openSignIn}
-          onUserChange={handleUserChange}
-          onAccountDeleted={handleAccountDeleted}
-          onSignedOutEverywhere={handleSignedOutEverywhere}
-          onAddGem={handleAddGemClick}
-          cardHandlers={cardHandlers}
-        />
-      ) : (
-      <main>
-        <FeaturedGem spot={featuredSpot} isLoading={status === 'loading'} onOpenDetail={cardHandlers.onOpenDetail} />
 
-        <Pillars />
+        {/* dynamic routes: the part after the colon is read with useParams() */}
+        <Route
+          path="/gem/:id"
+          element={(
+            <GemRoute
+              spots={spots}
+              status={status}
+              onRetry={retrySpots}
+              onToggleFavourite={handleToggleFavourite}
+              onRate={handleRate}
+              onClearRating={handleClearRating}
+              onRemove={handleRemoveSpot}
+              onReport={handleReport}
+              onEdit={setEditingSpot}
+              cardHandlers={cardHandlers}
+              sessionProps={sessionProps}
+              onPatchSpot={patchSpot}
+            />
+          )}
+        />
+        <Route
+          path="/u/:username"
+          element={<ProfileRoute currentUser={auth.user} spots={spots} spotsStatus={status} cardHandlers={cardHandlers} />}
+        />
 
-        <section className="collection" id="collection">
-          <p className="eyebrow">The collection</p>
-          <h2 className="section-title">Discover Our Hidden Gems</h2>
-          <CollectionToolbar
-            query={query}
-            onQueryChange={setQuery}
-            sort={sort}
-            onSortChange={handleSortChange}
-            view={view}
-            onViewChange={handleViewChange}
+        {/* protected routes: signed-out visitors are redirected home and asked to sign in */}
+        <Route element={<RequireAuth user={auth.user} isReady={auth.isReady} reason="Sign in to see your account." fallback={checkingSession} />}>
+          <Route
+            path="/account"
+            element={(
+              <AccountPage
+                user={auth.user}
+                isAuthReady={auth.isReady}
+                spots={spots}
+                spotsStatus={status}
+                onSignIn={auth.openSignIn}
+                onUserChange={handleUserChange}
+                onAccountDeleted={handleAccountDeleted}
+                onSignedOutEverywhere={handleSignedOutEverywhere}
+                onAddGem={handleAddGemClick}
+                cardHandlers={cardHandlers}
+              />
+            )}
           />
-          <VibeFilterBar activeVibe={activeVibe} onChangeVibe={setActiveVibe} />
+        </Route>
+        {/* moderators only: everyone else is redirected home with a notice */}
+        <Route element={<RequireAdmin user={auth.user} isReady={auth.isReady} fallback={checkingSession} />}>
+          <Route
+            path="/moderation"
+            element={(
+              <ModerationPage
+                user={auth.user}
+                isAuthReady={auth.isReady}
+                onSignIn={auth.openSignIn}
+                run={withSession}
+                notify={showToast}
+                onContentRemoved={loadSpots}
+              />
+            )}
+          />
+        </Route>
 
-          {status === 'ready' && isFiltered && visibleSpots.length > 0 && (
-            <p className="collection-summary" role="status">
-              {visibleSpots.length} {visibleSpots.length === 1 ? 'gem' : 'gems'}
-              {isSearching && <> matching <strong>“{deferredQuery.trim()}”</strong></>}
-              {activeVibe !== 'all' && <> in <strong>{activeVibe}</strong></>}
-              <button type="button" className="text-btn" onClick={clearFilters}>Clear</button>
-            </p>
-          )}
-
-          {status === 'loading' && <SpotGridSkeleton />}
-
-          {status === 'error' && (
-            <StateMessage
-              tone="error"
-              icon="tea"
-              title="The collection is taking a tea break"
-              actions={<button type="button" className="btn-primary" onClick={retrySpots}>Try again</button>}
-            >
-              We couldn’t reach the gems just now. Check your connection and try again.
-              {import.meta.env.DEV && (
-                <span className="state-message-hint">
-                  Dev tip: is the API running? <code>npm run dev</code> in <code>server/</code>
-                </span>
-              )}
-            </StateMessage>
-          )}
-
-          {status === 'ready' && spots.length === 0 && (
-            <StateMessage
-              icon="gem"
-              title="No gems yet"
-              actions={<button type="button" className="btn-primary" onClick={handleAddGemClick}>Share the first gem</button>}
-            >
-              The collection is waiting for its first find. Know a place the guidebooks missed?
-            </StateMessage>
-          )}
-
-          {status === 'ready' && spots.length > 0 && visibleSpots.length === 0 && isSearching && (
-            <StateMessage
-              icon="key"
-              title={`No gems match “${deferredQuery.trim()}”`}
-              actions={(
-                <>
-                  <button type="button" className="btn-secondary" onClick={clearFilters}>Clear search</button>
-                  <button type="button" className="btn-primary" onClick={handleAddGemClick}>Share a gem</button>
-                </>
-              )}
-            >
-              {activeVibe !== 'all'
-                ? `Nothing in ${activeVibe} fits that search. Try fewer words, or look across every vibe.`
-                : 'Try fewer or different words, like a neighbourhood, a dish or a vibe. Or share the place you had in mind.'}
-            </StateMessage>
-          )}
-
-          {status === 'ready' && spots.length > 0 && visibleSpots.length === 0 && !isSearching && (
-            <StateMessage
-              icon="key"
-              title={`No ${activeVibe} gems yet`}
-              actions={(
-                <>
-                  <button type="button" className="btn-secondary" onClick={() => setActiveVibe('all')}>Show all gems</button>
-                  <button type="button" className="btn-primary" onClick={handleAddGemClick}>Share one</button>
-                </>
-              )}
-            >
-              Nobody has shared a {activeVibe} spot so far. Be the first, or browse everything else.
-            </StateMessage>
-          )}
-
-          {status === 'ready' && visibleSpots.length > 0 && view === 'grid' && (
-            <SpotGrid spots={visibleSpots} {...cardHandlers} />
-          )}
-
-          {status === 'ready' && visibleSpots.length > 0 && view === 'map' && (
-            <>
-              <Suspense fallback={<div className="gem-map is-loading" aria-hidden="true" />}>
-                <GemMap spots={visibleSpots} position={position} />
-              </Suspense>
-              {unmappedCount > 0 && (
-                <p className="gem-map-note">
-                  {unmappedCount === visibleSpots.length
-                    ? 'None of these gems has a place on the map yet.'
-                    : `${unmappedCount} ${unmappedCount === 1 ? 'gem has' : 'gems have'} no place on the map yet, so ${unmappedCount === 1 ? 'it isn’t' : 'they aren’t'} shown.`}
-                  <button type="button" className="text-btn" onClick={() => handleViewChange('grid')}>Show as a grid</button>
-                </p>
-              )}
-            </>
-          )}
-        </section>
-
-        <VibeShowcase
-          spots={spots}
-          activeVibe={activeVibe}
-          onSelectVibe={handleSelectVibe}
-          showCounts={status === 'ready'}
-        />
-      </main>
-      )}
+        {/* anything else */}
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
 
       <Footer />
-
       <AddGemForm
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}

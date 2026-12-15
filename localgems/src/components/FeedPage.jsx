@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import SectionLink from '../routes/SectionLink'
 import Avatar from './Avatar'
 import GemImage from './GemImage'
 import StarRating from './StarRating'
 import StateMessage from './StateMessage'
 import { fetchFeed, setPostLike, fetchComments, postComment } from '../data/api'
 import { sizedImage } from '../data/images'
-import { gemHref, profileHref } from '../hooks/useRoute'
+import { gemPath, hashHref, profilePath } from '../routes/paths'
 import { timeAgo, fullDate } from '../data/time'
 
 const CAPTION_CLAMP = 140 // longer captions fold behind "more"
@@ -66,12 +68,12 @@ function PeopleStrip({ posts, user, onAddGem }) {
         )}
         {people.map(({ person, latest }) => (
           <li key={person.id}>
-            <a className="feed-person" href={profileHref(person.username)} title={`Last shared ${timeAgo(latest)} ago`}>
+            <Link className="feed-person" to={profilePath(person.username)} title={`Last shared ${timeAgo(latest)} ago`}>
               <span className="feed-person-ring">
                 <Avatar person={person} size={58} />
               </span>
               <span className="feed-person-name">{person.username}</span>
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
@@ -88,7 +90,7 @@ function Caption({ author, text }) {
   return (
     <p className="feed-caption">
       {author ? (
-        <a className="feed-caption-name" href={profileHref(author.username)}>{author.username}</a>
+        <Link className="feed-caption-name" to={profilePath(author.username)}>{author.username}</Link>
       ) : (
         <span className="feed-caption-name">localgems</span>
       )}{' '}
@@ -105,7 +107,7 @@ function FeedComment({ comment, isReply = false }) {
   return (
     <li className={`feed-comment${isReply ? ' is-reply' : ''}`}>
       <p>
-        <a className="feed-caption-name" href={profileHref(comment.author.username)}>{comment.author.username}</a>{' '}
+        <Link className="feed-caption-name" to={profilePath(comment.author.username)}>{comment.author.username}</Link>{' '}
         {comment.text}
       </p>
       {comment.createdAt && (
@@ -226,7 +228,7 @@ function FeedPost({ post, spot, isFavourite, onLike, onToggleFavourite, onShare,
   const [burst, setBurst] = useState(0) // bumps to replay the heart on double tap
   const lastTap = useRef(0)
   const commentInput = useRef(null)
-  const href = gemHref(spot.id)
+  const href = gemPath(spot.id)
 
   function handleTap(event) {
     if (event.button !== undefined && event.button !== 0) return
@@ -245,16 +247,16 @@ function FeedPost({ post, spot, isFavourite, onLike, onToggleFavourite, onShare,
     <article className="feed-post" style={{ '--i': Math.min(index, 6) }} aria-labelledby={`post-${post.id}`}>
       <header className="feed-post-head">
         {post.author ? (
-          <a href={profileHref(post.author.username)} className="feed-post-avatar" tabIndex={-1} aria-hidden="true">
+          <Link to={profilePath(post.author.username)} className="feed-post-avatar" tabIndex={-1} aria-hidden="true">
             <Avatar person={post.author} size={38} />
-          </a>
+          </Link>
         ) : (
           <span className="feed-post-avatar is-house" aria-hidden="true">{spot.emoji || '◆'}</span>
         )}
         <div className="feed-post-who">
           <p id={`post-${post.id}`}>
             {post.author ? (
-              <a className="feed-post-name" href={profileHref(post.author.username)}>{displayName(post.author)}</a>
+              <Link className="feed-post-name" to={profilePath(post.author.username)}>{displayName(post.author)}</Link>
             ) : (
               <span className="feed-post-name">LocalGems</span>
             )}
@@ -262,10 +264,10 @@ function FeedPost({ post, spot, isFavourite, onLike, onToggleFavourite, onShare,
               {post.kind === 'gem' ? ' shared a gem' : ' added a photo'}
             </span>
           </p>
-          <a className="feed-post-place" href={href}>
+          <Link className="feed-post-place" to={href}>
             {spot.name}
             {spot.neighbourhood && <span> · {spot.neighbourhood}</span>}
-          </a>
+          </Link>
         </div>
         <time className="feed-post-time" dateTime={post.createdAt} title={fullDate(post.createdAt)}>
           {timeAgo(post.createdAt)}
@@ -476,7 +478,7 @@ function FeedPage({ user, spots, requireAuth, run, notify, onToggleFavourite, on
   }
 
   async function handleShare(spot) {
-    const url = `${window.location.origin}${window.location.pathname}${gemHref(spot.id)}`
+    const url = `${window.location.origin}${window.location.pathname}${hashHref(gemPath(spot.id))}`
     try {
       if (navigator.share) {
         await navigator.share({ title: spot.name, text: `${spot.name} on LocalGems`, url })
@@ -550,7 +552,7 @@ function FeedPage({ user, spots, requireAuth, run, notify, onToggleFavourite, on
               <p className="feed-caught-up">
                 <span className="feed-caught-up-mark" aria-hidden="true">◆</span>
                 You&rsquo;re all caught up
-                <a href="#collection">Browse the whole collection</a>
+                <SectionLink section="collection">Browse the whole collection</SectionLink>
               </p>
             )}
           </div>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { NavLink } from 'react-router'
 import Avatar from './Avatar'
+import { profilePath } from '../routes/paths'
 
 // The signed-in user's avatar (their initial in a gold ring) with a small menu.
 function UserMenu({ user, onSignOut }) {
@@ -44,39 +46,39 @@ function UserMenu({ user, onSignOut }) {
             <strong>{name}</strong>
             <span>@{user.username}</span>
           </div>
-          <a
-            href="#/account"
+          <NavLink
+            to="/account"
             role="menuitem"
             className="user-menu-item"
             onClick={() => setIsOpen(false)}
           >
             Your account
-          </a>
-          <a
-            href={`#/u/${encodeURIComponent(user.username)}`}
+          </NavLink>
+          <NavLink
+            to={profilePath(user.username)}
             role="menuitem"
             className="user-menu-item"
             onClick={() => setIsOpen(false)}
           >
             Your public profile
-          </a>
-          <a
-            href="#/feed"
+          </NavLink>
+          <NavLink
+            to="/feed"
             role="menuitem"
             className="user-menu-item"
             onClick={() => setIsOpen(false)}
           >
             The feed
-          </a>
+          </NavLink>
           {user.isAdmin && (
-            <a
-              href="#/moderation"
+            <NavLink
+              to="/moderation"
               role="menuitem"
               className="user-menu-item"
               onClick={() => setIsOpen(false)}
             >
               Moderation
-            </a>
+            </NavLink>
           )}
           <button
             type="button"

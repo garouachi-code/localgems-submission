@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { createPortal } from 'react-dom'
 import Avatar from './Avatar'
 import { fetchPhotos, addPhoto, deletePhoto, setCoverPhoto } from '../data/api'
 import { fileToGemPhoto } from '../data/photo'
 import { sizedImage } from '../data/images'
-import { profileHref } from '../hooks/useRoute'
+import { profilePath } from '../routes/paths'
 import { timeAgo, fullDate } from '../data/time'
 
 const CAPTION_MAX = 140
@@ -104,9 +105,9 @@ function PhotoViewer({ photos, index, spotName, onIndex, onClose, onDelete, onMa
               <Avatar person={photo.author} size={34} />
               <span>
                 Photo by{' '}
-                <a className="person-link" href={profileHref(photo.author.username)} onClick={onClose}>
+                <Link className="person-link" to={profilePath(photo.author.username)} onClick={onClose}>
                   <strong>{name}</strong>
-                </a>
+                </Link>
                 {photo.createdAt && (
                   <>
                     <span aria-hidden="true"> · </span>

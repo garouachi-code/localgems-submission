@@ -1,4 +1,6 @@
 import { Suspense, lazy, useState } from 'react'
+import { Link } from 'react-router'
+import SectionLink from '../routes/SectionLink'
 import StarRating from './StarRating'
 import StarInput from './StarInput'
 import Avatar from './Avatar'
@@ -11,19 +13,19 @@ import { SpotPageSkeleton } from './Skeletons'
 import { sizedImage } from '../data/images'
 import { directionsUrl } from '../data/geo'
 import { timeAgo, fullDate } from '../data/time'
-import { profileHref } from '../hooks/useRoute'
+import { profilePath } from '../routes/paths'
 
 // Leaflet loads only on gems that have a place on the map
 const SpotMiniMap = lazy(() => import('./SpotMiniMap'))
 
 function BackLink() {
   return (
-    <a href="#collection" className="back-link">
+    <SectionLink section="collection" className="back-link">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <path d="M14.5 5.5 8 12l6.5 6.5" />
       </svg>
       All gems
-    </a>
+    </SectionLink>
   )
 }
 
@@ -71,7 +73,7 @@ function SpotPage({ spot, status, onRetry, related, onToggleFavourite, onRate, o
           <StateMessage
             icon="door"
             title="This gem has moved on"
-            actions={<a href="#collection" className="btn-primary">Browse all gems</a>}
+            actions={<SectionLink section="collection" className="btn-primary">Browse all gems</SectionLink>}
           >
             We couldn’t find it. It may have been removed by the person who shared it, or the link is mistyped.
           </StateMessage>
@@ -118,10 +120,10 @@ function SpotPage({ spot, status, onRetry, related, onToggleFavourite, onRate, o
               <Avatar person={spot.author} size={40} />
               <span>
                 Shared by{' '}
-                <a className="person-link" href={profileHref(spot.author.username)}>
+                <Link className="person-link" to={profilePath(spot.author.username)}>
                   <strong>{authorName}</strong>{' '}
                   <span className="spot-detail-handle">@{spot.author.username}</span>
-                </a>
+                </Link>
               </span>
             </p>
           )}

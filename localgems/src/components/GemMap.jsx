@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { createMap, gemIcon, gemPopup, youIcon, POPUP_OPTIONS, L } from '../data/map'
 import { formatDistance } from '../data/geo'
 import { sizedImage } from '../data/images'
-import { gemHref } from '../hooks/useRoute'
+import { gemPath, hashHref } from '../routes/paths'
 
 // The collection as pins on a map. `spots` is what the grid would show
 // (same vibe filter, search and order); gems without a location are skipped.
@@ -39,7 +39,7 @@ function GemMap({ spots, position }) {
       const marker = L.marker([lat, lng], { icon: gemIcon(spot.emoji), title: spot.name, keyboard: true, riseOnHover: true })
       marker
         .bindPopup(() => gemPopup(spot, {
-          href: gemHref(spot.id),
+          href: hashHref(gemPath(spot.id)),
           imageUrl: spot.imageUrl ? sizedImage(spot.imageUrl, 544, 340) : null,
           distance: spot.distanceKm !== undefined ? `${formatDistance(spot.distanceKm)} away` : null,
         }), POPUP_OPTIONS)
