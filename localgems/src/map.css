@@ -1,0 +1,663 @@
+/* ==========================================================================
+   Maps: the collection map, a gem's mini map, the location picker, the
+   grid/map toggle and distances. Uses the tokens defined in App.css.
+   ========================================================================== */
+
+/* ------------------------------------------------------------ view toggle */
+
+.view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+
+.view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+
+.view-toggle button:hover {
+  color: var(--gold-text);
+}
+
+.view-toggle button.is-active {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+.view-toggle button:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .view-toggle {
+    align-self: center;
+  }
+}
+
+/* -------------------------------------------------------------- distances */
+
+.gem-card-distance {
+  margin: -4px 0 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--gold-text);
+}
+
+/* -------------------------------------------------------- map containers */
+
+.gem-map,
+.gem-mini-map,
+.location-picker-map {
+  position: relative;
+  z-index: 0; /* keep Leaflet's panes under the header and modals */
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.gem-map {
+  height: clamp(380px, 62vh, 640px);
+}
+
+.gem-mini-map {
+  height: 190px;
+}
+
+.location-picker-map {
+  height: 240px;
+}
+
+.gem-map.is-loading,
+.gem-mini-map.is-loading,
+.location-picker-map.is-loading {
+  animation: map-wait 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes map-wait {
+  from { opacity: 0.45; }
+  to { opacity: 0.8; }
+}
+
+.gem-map-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-top: 14px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Night palette: darken the OpenStreetMap tiles to sit in the page instead
+   of glaring out of it. Pins and popups aren't in the tile pane, so they
+   keep their own colours. */
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.92) sepia(0.25) saturate(0.7);
+}
+
+.leaflet-container {
+  font-family: var(--sans);
+  background: var(--surface);
+}
+
+.leaflet-container a {
+  color: var(--gold-text);
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 85%, transparent) !important;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.leaflet-bar a {
+  background: var(--surface);
+  border-bottom-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+.leaflet-bar a:hover {
+  background: var(--bg);
+}
+
+.leaflet-bar {
+  border: 1px solid var(--line-strong) !important;
+  box-shadow: none !important;
+}
+
+/* ------------------------------------------------------------------- pins */
+
+.map-pin-wrap {
+  background: none;
+  border: 0;
+}
+
+.map-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 2px solid var(--gold);
+  background: var(--surface);
+  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+  transition: transform 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+.map-pin.is-active,
+.leaflet-marker-icon:hover .map-pin,
+.leaflet-marker-icon:focus-visible .map-pin {
+  background: var(--gold);
+}
+
+.leaflet-marker-icon:hover .map-pin {
+  transform: rotate(-45deg) scale(1.1);
+}
+
+.map-pin-emoji {
+  transform: rotate(45deg);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.map-you-wrap {
+  background: none;
+  border: 0;
+}
+
+.map-you {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #3b82f6;
+  box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5);
+  animation: map-you-pulse 2s ease-out infinite;
+}
+
+@keyframes map-you-pulse {
+  to { box-shadow: 0 0 0 16px rgba(59, 130, 246, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-you,
+  .gem-map.is-loading,
+  .gem-mini-map.is-loading,
+  .location-picker-map.is-loading {
+    animation: none;
+  }
+}
+
+/* ----------------------------------------------------------------- popups */
+
+/* A gem's popup is a small framed print: the photo and caption read like a
+   gem card, a gold mat line runs inside the edge like the modals, and it
+   rises into place the way the hero plaque does. Rules are scoped to
+   .gem-popup so they outrank leaflet.css, which loads later. */
+
+.gem-popup {
+  margin-bottom: 26px; /* room for the diamond tip under the frame */
+}
+
+.gem-popup .leaflet-popup-content-wrapper {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 30px 60px -28px rgba(0, 0, 0, 0.85),
+    0 10px 22px -14px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  transform-origin: 50% 100%;
+  animation: popup-rise 0.5s var(--ease) both;
+}
+
+/* the mat: a second hairline just inside the edge, over the photo too */
+.gem-popup .leaflet-popup-content-wrapper::after {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  inset: 5px;
+  border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+@keyframes popup-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.gem-popup .leaflet-popup-content {
+  width: 272px;
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.gem-popup .leaflet-popup-content p {
+  margin: 0;
+}
+
+/* the tip: a small diamond hung under the frame, a cut gem */
+.gem-popup .leaflet-popup-tip-container {
+  width: 30px;
+  height: 22px;
+  margin-left: -15px;
+  margin-top: -1px;
+  overflow: visible;
+}
+
+.gem-popup .leaflet-popup-tip {
+  width: 12px;
+  height: 12px;
+  margin: -7px auto 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-top-color: transparent;
+  border-left-color: transparent;
+  background: color-mix(in srgb, var(--gold) 6%, var(--surface)); /* continues the action bar */
+  box-shadow: none;
+  animation: popup-tip 0.5s 0.08s var(--ease) both;
+}
+
+@keyframes popup-tip {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* close: a round glass button on the photo, like the modals' */
+.gem-popup.leaflet-popup a.leaflet-popup-close-button {
+  z-index: 6;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(201, 163, 92, 0.45);
+  border-radius: 50%;
+  background: rgba(19, 16, 13, 0.6);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-size: 0;
+  color: #ebd3a0;
+  transition: background-color 0.25s var(--ease), border-color 0.25s var(--ease);
+  animation: popup-tip 0.4s 0.15s var(--ease) both;
+}
+
+/* Leaflet's own "×" text; the cross is drawn below instead */
+.gem-popup.leaflet-popup a.leaflet-popup-close-button span {
+  display: none;
+}
+
+.gem-popup.leaflet-popup a.leaflet-popup-close-button::before,
+.gem-popup.leaflet-popup a.leaflet-popup-close-button::after {
+  content: '';
+  grid-area: 1 / 1;
+  width: 11px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+
+.gem-popup.leaflet-popup a.leaflet-popup-close-button::after {
+  transform: rotate(-45deg);
+}
+
+.gem-popup.leaflet-popup a.leaflet-popup-close-button:hover {
+  border-color: var(--gold);
+  background: rgba(40, 32, 22, 0.9);
+}
+
+.gem-popup.leaflet-popup a.leaflet-popup-close-button:focus-visible {
+  outline: 1px solid var(--gold-hi);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- picture */
+
+.gem-popup a.map-popup-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(201, 163, 92, 0.26), transparent 62%),
+    #1d1813;
+  color: #f4ecdd;
+  text-decoration: none;
+}
+
+.map-popup-emoji {
+  position: absolute;
+  inset: 0 0 22%;
+  display: grid;
+  place-items: center;
+  font-size: 46px;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+}
+
+.map-popup-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.08);
+  /* the same aged-print treatment as the gem cards */
+  filter: saturate(0.66) contrast(1.06) brightness(0.84) sepia(0.32);
+  transition: opacity 0.6s var(--ease), transform 1.4s var(--ease);
+}
+
+.map-popup-media img.is-loaded {
+  opacity: 1;
+  transform: none;
+}
+
+/* the emoji only stands in while there's no photo */
+.map-popup-emoji {
+  transition: opacity 0.4s var(--ease);
+}
+
+.map-popup-media:has(img.is-loaded) .map-popup-emoji {
+  opacity: 0;
+}
+
+.gem-popup a.map-popup-media:hover img.is-loaded {
+  transform: scale(1.04);
+}
+
+.map-popup-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 8, 6, 0.35) 0%, rgba(10, 8, 6, 0) 30%, rgba(10, 8, 6, 0) 42%, rgba(10, 8, 6, 0.9) 100%);
+  pointer-events: none;
+}
+
+.map-popup-vibe {
+  position: absolute;
+  z-index: 2;
+  top: 15px;
+  left: 15px;
+  padding: 4px 10px 5px;
+  border: 1px solid rgba(221, 189, 126, 0.55);
+  border-radius: 999px;
+  background: rgba(19, 16, 13, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #ddbd7e;
+}
+
+.map-popup-caption {
+  position: absolute;
+  z-index: 2;
+  left: 18px;
+  right: 18px;
+  bottom: 14px;
+  display: grid;
+  gap: 5px;
+}
+
+.map-popup-name {
+  font-family: var(--serif);
+  font-size: 1.62rem;
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  color: #f4ecdd;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+
+.map-popup-place {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: #ddbd7e;
+}
+
+/* ------------------------------------------------------------------- body */
+
+.map-popup-body {
+  padding: 16px 20px 14px;
+}
+
+.gem-popup .map-popup-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 1.08rem;
+  font-style: italic;
+  line-height: 1.38;
+  color: var(--text);
+}
+
+/* hairline, a small cut gem, hairline */
+.map-popup-rule {
+  position: relative;
+  display: block;
+  height: 9px;
+  margin: 13px 0 11px;
+}
+
+.map-popup-rule::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong) 18%, var(--line-strong) 82%, transparent);
+}
+
+.map-popup-rule::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--gold);
+  background: var(--surface);
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 0 4px var(--surface);
+}
+
+.map-popup-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 22px;
+}
+
+.map-popup-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.map-popup-score-number {
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ink);
+}
+
+.map-popup-score-count,
+.map-popup-unrated {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.map-popup-unrated {
+  font-family: var(--serif);
+  font-size: 0.98rem;
+  font-style: italic;
+}
+
+.map-popup-distance {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-text);
+}
+
+/* ------------------------------------------------------------------ action */
+
+.gem-popup a.map-popup-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 20px 14px;
+  border-top: 1px solid var(--line);
+  background:
+    linear-gradient(var(--gold), var(--gold)) no-repeat left / 0% 100%,
+    color-mix(in srgb, var(--gold) 6%, transparent);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--gold-text);
+  transition: background-size 0.45s var(--ease), color 0.3s var(--ease);
+}
+
+.gem-popup a.map-popup-open svg {
+  flex: none;
+  transition: transform 0.35s var(--ease);
+}
+
+.gem-popup a.map-popup-open:hover,
+.gem-popup a.map-popup-open:focus-visible {
+  background-size: 100% 100%, auto;
+  color: var(--on-gold);
+}
+
+.gem-popup a.map-popup-open:hover svg,
+.gem-popup a.map-popup-open:focus-visible svg {
+  transform: translateX(4px);
+}
+
+.gem-popup a.map-popup-open:focus-visible,
+.gem-popup a.map-popup-media:focus-visible {
+  outline: 1px solid var(--gold-hi);
+  outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gem-popup .leaflet-popup-content-wrapper,
+  .gem-popup .leaflet-popup-tip,
+  .gem-popup.leaflet-popup a.leaflet-popup-close-button {
+    animation: none;
+  }
+
+  .map-popup-media img {
+    transform: none;
+    transition: opacity 0.3s linear;
+  }
+}
+
+/* --------------------------------------------------------- gem page block */
+
+.gem-where {
+  display: grid;
+  gap: 12px;
+}
+
+.gem-directions {
+  justify-self: start;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--gold-text);
+}
+
+.gem-directions:hover {
+  color: var(--gold-hi);
+}
+
+/* --------------------------------------------------------- location picker */
+
+.location-picker {
+  display: grid;
+  gap: 10px;
+}
+
+.location-picker-map {
+  cursor: crosshair;
+}
+
+.location-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.location-picker-hint {
+  flex: 1 1 200px;
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.location-picker-bar .btn-secondary {
+  padding: 8px 14px;
+  font-size: 13px;
+}

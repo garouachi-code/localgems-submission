@@ -1,9 +1,17 @@
 import Wordmark from './Wordmark'
+import GemImage from './GemImage'
 import { sizedImage } from '../data/images'
 
 // The hero: the welcome line on the left, the gem of the week on the right.
-// The words render straight away; the photo arrives with the data.
-function FeaturedGem({ spot, onOpenDetail }) {
+// The words render straight away; the photo arrives with the data (a soft
+// shimmer holds its place meanwhile, and the wordmark stands in if it fails).
+function FeaturedGem({ spot, isLoading = false, onOpenDetail }) {
+  const placeholder = (
+    <div className={`hero-visual-empty${isLoading ? ' is-loading' : ''}`}>
+      <Wordmark size="hero" />
+    </div>
+  )
+
   return (
     <section className="hero" id="discover">
       <div className="hero-copy">
@@ -19,13 +27,11 @@ function FeaturedGem({ spot, onOpenDetail }) {
       </div>
 
       <figure className="hero-visual">
-        {spot?.imageUrl ? (
-          <img src={sizedImage(spot.imageUrl, 1400, 1000)} alt={spot.name} />
-        ) : (
-          <div className="hero-visual-empty">
-            <Wordmark size="hero" />
-          </div>
-        )}
+        <GemImage
+          src={spot?.imageUrl ? sizedImage(spot.imageUrl, 1400, 1000) : null}
+          alt={spot?.name}
+          fallback={placeholder}
+        />
 
         {spot && (
           <button type="button" className="hero-plaque" onClick={() => onOpenDetail(spot)}>

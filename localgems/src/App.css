@@ -320,6 +320,16 @@ code {
   transition: background-color 0.25s var(--ease), transform 0.25s var(--ease);
 }
 
+.nav-feed-btn {
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .nav-feed-btn {
+    display: grid;
+  }
+}
+
 .theme-btn:hover {
   background: rgba(201, 163, 92, 0.1);
   transform: rotate(-12deg);
@@ -1135,7 +1145,6 @@ code {
 }
 
 .modal form label:has(textarea),
-.modal form label:has([name='imageUrl']),
 .modal form label:has([name='address']) {
   grid-column: 1 / -1;
 }
@@ -1767,6 +1776,14 @@ code {
   padding-block: 15px;
 }
 
+.auth-one-device {
+  grid-column: 1 / -1;
+  margin-top: -8px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--muted);
+}
+
 .auth-submit:disabled {
   opacity: 0.7;
   cursor: progress;
@@ -1845,4 +1862,57 @@ code {
     padding: 10px 11px;
     letter-spacing: 0.12em;
   }
+}
+
+/* ------------------------------------------------- forgotten passwords */
+
+.auth-forgot-link {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-top: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--gold-text);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.auth-forgot-link:hover {
+  text-decoration-color: var(--gold);
+}
+
+.modal form .auth-switch.is-wide {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+
+.auth-forgot-sent {
+  display: grid;
+  gap: 14px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.auth-forgot-sent strong {
+  font-weight: 500;
+  color: var(--ink);
+  word-break: break-all;
+}
+
+.auth-forgot-hint {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.auth-forgot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
 }

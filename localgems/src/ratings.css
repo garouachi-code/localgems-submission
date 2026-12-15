@@ -119,3 +119,88 @@
 .hero-plaque-score span {
   color: #c4b69c;
 }
+
+/* ---------------------------------------------- gem photo (add-a-gem form) */
+
+.gem-photo-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 132px;
+  padding: 22px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-family: var(--sans);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.25s var(--ease), background 0.25s var(--ease);
+}
+
+.gem-photo-drop:hover,
+.gem-photo-drop:focus-visible,
+.gem-photo-drop.is-dragging {
+  outline: none;
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 8%, var(--surface-2));
+}
+
+.gem-photo-drop:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.gem-photo-drop-title {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  color: var(--gold-text);
+}
+
+.gem-photo-drop-hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.gem-photo-preview {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.gem-photo-preview img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.gem-photo-actions {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.gem-photo-actions .btn-secondary {
+  padding: 8px 14px;
+  border-color: rgba(201, 163, 92, 0.55);
+  background: rgba(19, 16, 13, 0.72);
+  color: var(--gold-hi);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.gem-photo-actions .btn-secondary:hover {
+  background: rgba(40, 32, 22, 0.9);
+}
+
+.modal-actions .btn-primary:disabled {
+  opacity: 0.7;
+  cursor: progress;
+  transform: none;
+}

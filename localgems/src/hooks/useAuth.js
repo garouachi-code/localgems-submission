@@ -6,7 +6,9 @@ import { fetchCurrentUser, loginUser, logoutUser, registerUser } from '../data/a
 //   opens the sign-in window and runs the action right after a successful sign-in.
 // onAccountChange: called after sign-in and sign-out (App reloads the spots, since
 // favourites and remove rights depend on who is asking). Awaited before the pending action.
-export function useAuth({ onAccountChange } = {}) {
+// onSignedOutElsewhere: called when this device finds its session was ended
+// because the account signed in on another device.
+export function useAuth({ onAccountChange, onSignedOutElsewhere } = {}) {
   const [user, setUser] = useState(null)
   const [isReady, setIsReady] = useState(false)
   const [prompt, setPrompt] = useState(null) // null = closed, else { reason }
@@ -19,6 +21,35 @@ export function useAuth({ onAccountChange } = {}) {
       .finally(() => setIsReady(true))
   }, [])
 
+  // Only one device stays signed in: signing in somewhere else ends this
+  // session. Check again whenever the tab comes back into view, so this
+  // device shows it is signed out straight away instead of on its next action.
+  const userRef = useRef(user)
+  useEffect(() => {
+    userRef.current = user
+  }, [user])
+  useEffect(() => {
+    async function recheck() {
+      if (document.visibilityState !== 'visible' || !userRef.current) return
+      try {
+        const current = await fetchCurrentUser()
+        if (!current && userRef.current) {
+          setUser(null)
+          onSignedOutElsewhere?.()
+          onAccountChange?.()
+        }
+      } catch {
+        // offline or the server is down: keep things as they are
+      }
+    }
+    document.addEventListener('visibilitychange', recheck)
+    window.addEventListener('focus', recheck)
+    return () => {
+      document.removeEventListener('visibilitychange', recheck)
+      window.removeEventListener('focus', recheck)
+    }
+  }, [onAccountChange, onSignedOutElsewhere])
+
   const requireAuth = useCallback((action, reason) => {
     if (user) {
       action()
@@ -28,9 +59,10 @@ export function useAuth({ onAccountChange } = {}) {
     setPrompt({ reason })
   }, [user])
 
-  const openSignIn = useCallback(() => {
+  // mode: 'login' (default), 'register' or 'forgot' (ask for a reset link)
+  const openSignIn = useCallback((mode = 'login') => {
     pendingAction.current = null
-    setPrompt({ reason: null })
+    setPrompt({ reason: null, mode: typeof mode === 'string' ? mode : 'login' })
   }, [])
 
   const closePrompt = useCallback(() => {

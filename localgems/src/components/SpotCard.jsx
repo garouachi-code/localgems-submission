@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import StarRating from './StarRating'
 import Avatar from './Avatar'
+import GemImage from './GemImage'
 import { sizedImage } from '../data/images'
 import { gemHref } from '../hooks/useRoute'
+import { formatDistance } from '../data/geo'
 
 // onOpenDetail is accepted for compatibility; the card is a plain link to the gem's page.
 function SpotCard({ spot, isFavourite, onToggleFavourite, onRemoveSpot }) {
@@ -27,11 +29,11 @@ function SpotCard({ spot, isFavourite, onToggleFavourite, onRemoveSpot }) {
         <>
           <a className="gem-card-open" href={gemHref(spot.id)}>
             <div className="gem-card-media">
-              {spot.imageUrl ? (
-                <img src={sizedImage(spot.imageUrl, 800, 600)} alt="" loading="lazy" />
-              ) : (
-                <span className="gem-card-emoji" aria-hidden="true">{spot.emoji}</span>
-              )}
+              <GemImage
+                src={spot.imageUrl ? sizedImage(spot.imageUrl, 800, 600) : null}
+                loading="lazy"
+                fallback={<span className="gem-card-emoji" aria-hidden="true">{spot.emoji}</span>}
+              />
               <div className="gem-card-caption">
                 <h3>{spot.name}</h3>
                 <p>{spot.neighbourhood}</p>
@@ -42,11 +44,20 @@ function SpotCard({ spot, isFavourite, onToggleFavourite, onRemoveSpot }) {
                 <StarRating rating={spot.rating} count={spot.ratingCount} />
                 <span className={`vibe-tag vibe-${spot.vibe}`}>{spot.vibe}</span>
               </div>
+              {spot.distanceKm !== undefined && (
+                <p className="gem-card-distance">{formatDistance(spot.distanceKm)} away</p>
+              )}
               <p className="gem-card-description">{spot.description}</p>
               {spot.author && (
                 <p className="gem-card-author">
                   <Avatar person={spot.author} size={22} />
                   Shared by <span>@{spot.author.username}</span>
+                </p>
+              )}
+              {(spot.commentCount > 0 || spot.photoCount > 1) && (
+                <p className="gem-card-comments">
+                  {spot.commentCount > 0 && <span>💬 {spot.commentCount} {spot.commentCount === 1 ? 'comment' : 'comments'}</span>}
+                  {spot.photoCount > 1 && <span>📷 {spot.photoCount} photos</span>}
                 </p>
               )}
             </div>

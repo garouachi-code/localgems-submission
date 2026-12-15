@@ -16,7 +16,43 @@ const seedSpots = [
   { name: "Mural Alley", neighbourhood: "Market District", vibe: "cultural", emoji: "🖼️", description: "A back alley covered floor to roof in rotating street art.", imageUrl: "https://picsum.photos/seed/mural-alley/600/400", address: "Alley between Rue du Marché and Rue Neuve", notes: "Artists repaint sections every few months — worth a repeat visit.", menu: [], hours: "Open 24 hours", isFeatured: false },
 ]
 
+// Where each seeded gem sits on the map: [longitude, latitude] (GeoJSON order).
+// The gems are illustrative, so these are approximate spots in Tunis that fit
+// each neighbourhood: the Medina and its souks, the university area by the
+// Kasbah, the Belvédère hillside and the Lac promenade for "Riverside".
+const seedLocations = {
+  'Cafe Lumiere': [10.1695, 36.7992],
+  'Souk Street Grill': [10.1714, 36.7987],
+  'The Last Page': [10.1648, 36.8023],
+  'Terrasse Verte': [10.1785, 36.8207],
+  'Atelier Nour': [10.1688, 36.7978],
+  'Park Bench Diner': [10.2310, 36.8340],
+  'Hidden Hammam': [10.1676, 36.7996],
+  'Bluebell Garden': [10.1770, 36.8245],
+  'Quiet Corner Jazz Bar': [10.1625, 36.8030],
+  'Mural Alley': [10.1735, 36.7975],
+}
+const pointFor = (name) => (seedLocations[name] ? { type: 'Point', coordinates: seedLocations[name] } : undefined)
+
+for (const spot of seedSpots) {
+  const location = pointFor(spot.name)
+  if (location) spot.location = location
+}
+
 const existing = await spotsCollection.countDocuments()
+
+// Seeded gems from before the map existed get their pin; gems people shared are left alone.
+async function backfillLocations() {
+  let placed = 0
+  for (const name of Object.keys(seedLocations)) {
+    const result = await spotsCollection.updateOne(
+      { name, createdBy: { $exists: false }, location: { $exists: false } },
+      { $set: { location: pointFor(name) } },
+    )
+    placed += result.modifiedCount
+  }
+  return placed
+}
 
 if (existing === 0) {
   const result = await spotsCollection.insertMany(seedSpots)
@@ -33,6 +69,7 @@ if (existing === 0) {
     updated += result.modifiedCount
   }
   console.log(`spots collection already has ${existing} documents — backfilled ${updated} of them`)
+  console.log(`placed ${await backfillLocations()} seeded gems on the map`)
 }
 
 process.exit(0)

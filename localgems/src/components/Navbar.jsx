@@ -10,6 +10,7 @@ function Navbar({ user, isAuthReady, onSignIn, onSignOut, onAddGemClick, theme, 
         <a href="#discover">Discover</a>
         <a href="#collection">The Gems</a>
         <a href="#vibes">Vibes</a>
+        <a href="#/feed">Feed</a>
       </nav>
 
       <a href="#top" className="brand" aria-label="LocalGems, back to top">
@@ -17,6 +18,13 @@ function Navbar({ user, isAuthReady, onSignIn, onSignOut, onAddGemClick, theme, 
       </a>
 
       <div className="nav-actions">
+        {/* the section links hide on small screens; the feed keeps a way in */}
+        <a href="#/feed" className="theme-btn nav-feed-btn" aria-label="The feed" title="The feed">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+            <rect x="4" y="3.5" width="16" height="17" rx="1.5" />
+            <path d="M4 15.5h16M7.5 18h5" />
+          </svg>
+        </a>
         <button
           type="button"
           className="theme-btn"

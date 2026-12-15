@@ -19,6 +19,10 @@ function SpotGrid({ spots, onToggleFavourite, onRemoveSpot, onOpenDetail }) {
     setPage(atEnd ? pages - 1 : Math.round(scrollLeft / step))
   }, [])
 
+  // Back to the first page only when the gems shown (or their order) change:
+  // a new search, filter or sort. Favouriting a card shouldn't jump the carousel.
+  const listKey = spots.map((spot) => spot.id).join(',')
+
   useEffect(() => {
     const track = trackRef.current
     if (!track) return
@@ -27,7 +31,7 @@ function SpotGrid({ spots, onToggleFavourite, onRemoveSpot, onOpenDetail }) {
     const observer = new ResizeObserver(measure)
     observer.observe(track)
     return () => observer.disconnect()
-  }, [spots, measure])
+  }, [listKey, measure])
 
   function goTo(nextPage) {
     const track = trackRef.current

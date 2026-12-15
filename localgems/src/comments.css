@@ -1,0 +1,363 @@
+/* ==========================================================================
+   Comments: the conversation under a gem, social-feed style.
+   Uses the tokens defined in App.css.
+   ========================================================================== */
+
+.comments {
+  margin-top: 48px;
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
+}
+
+.comments-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.comments-head h2 {
+  font-family: var(--serif);
+  font-size: clamp(1.7rem, 3vw, 2.1rem);
+  line-height: 1.1;
+  scroll-margin-top: 24px;
+}
+
+.comments-total {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold-text);
+}
+
+.comments-empty {
+  padding: 28px 0 8px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.2rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- composer */
+
+.composer {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.composer-body {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+.composer-body:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201, 163, 92, 0.12);
+}
+
+.composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 3.2em;
+  padding: 12px 14px 4px;
+  border: 0;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--ink);
+  resize: vertical;
+  field-sizing: content; /* grows with the text where supported */
+  max-height: 14em;
+}
+
+.composer textarea:focus {
+  outline: none;
+}
+
+.composer textarea::placeholder {
+  color: var(--muted);
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 6px 8px 8px;
+}
+
+.composer-count {
+  margin-right: auto;
+  padding-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.composer-count.is-low {
+  color: var(--danger);
+}
+
+.composer-post {
+  padding: 9px 20px;
+  font-size: 11px;
+}
+
+.composer-post:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+
+.composer.is-compact textarea {
+  min-height: 2.4em;
+  padding-top: 9px;
+  font-size: 14.5px;
+}
+
+/* visitors see a composer-shaped button that opens the sign-in window */
+.composer-signin {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 14px 10px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: none;
+  font-size: 15px;
+  text-align: left;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.25s var(--ease), background-color 0.25s var(--ease);
+}
+
+.composer-signin:hover {
+  border-color: var(--gold);
+  background: rgba(201, 163, 92, 0.05);
+}
+
+.composer-signin > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.composer-ghost {
+  width: 38px;
+  height: 38px;
+  opacity: 0.6;
+}
+
+.composer-signin-cta {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-text);
+}
+
+/* ---------------------------------------------------------------- threads */
+
+.comment-list,
+.comment-replies {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comment-thread {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+  animation: rise 0.4s var(--ease) both;
+}
+
+.comment-thread:last-child {
+  border-bottom: 0;
+}
+
+.comment-list {
+  margin-top: 12px;
+}
+
+.comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.comment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 14px;
+}
+
+.comment-head strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.comment-handle,
+.comment-dot,
+.comment-head time {
+  color: var(--muted);
+}
+
+.comment-head time {
+  font-size: 13px;
+}
+
+.comment-text {
+  margin-top: 4px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 8px;
+}
+
+.comment-like,
+.comment-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.comment-like span:first-child {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.comment-like:hover,
+.comment-action:hover {
+  color: var(--gold-text);
+}
+
+.comment-like.is-liked {
+  color: var(--gold-text);
+}
+
+.comment-like.is-liked span:first-child {
+  animation: pop 0.35s var(--ease);
+}
+
+.comment-action.is-danger {
+  color: var(--danger);
+}
+
+.comment-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+/* replies sit indented under their comment, with a thin gold thread line */
+.comment-replies {
+  margin: 16px 0 0 19px;
+  padding-left: 31px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.comment-replies > li + li {
+  margin-top: 16px;
+}
+
+/* ------------------------------------------------- counts on cards/banner */
+
+.gem-card-comments {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.gem-banner-comments {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  color: #c4b69c;
+  cursor: pointer;
+}
+
+.gem-banner-comments:hover {
+  color: #ebd3a0;
+}
+
+@media (max-width: 640px) {
+  .comment-replies {
+    margin-left: 4px;
+    padding-left: 16px;
+  }
+
+  .composer-signin-cta {
+    display: none;
+  }
+}
+
+/* "· edited" after the time, when the author changed their words */
+.comment-edited {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.comment-edited::before {
+  content: '·';
+  margin-right: 6px;
+  font-style: normal;
+}
+
+.comment-body > .composer {
+  margin-top: 6px;
+}
+
+/* the name and @handle together open the person's profile */
+.comment-person {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}

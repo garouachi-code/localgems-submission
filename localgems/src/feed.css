@@ -1,0 +1,642 @@
+/* ==========================================================================
+   The feed: a single column of posts, newest first.
+   Uses the tokens defined in App.css.
+   ========================================================================== */
+
+.feed-page {
+  --like: #e46f58;
+  --feed-width: 560px;
+  width: min(var(--feed-width), 100%);
+  margin: 0 auto;
+  padding: 18px var(--gutter) clamp(60px, 8vw, 100px);
+  box-sizing: content-box;
+  animation: rise 0.6s var(--ease) both;
+}
+
+:root[data-theme='light'] .feed-page {
+  --like: #c2412b;
+}
+
+.nav-feed-btn:hover {
+  transform: none;
+}
+
+/* ------------------------------------------------------------------ head */
+
+.feed-head {
+  margin: 22px 0 26px;
+  text-align: center;
+}
+
+.feed-head h1 {
+  margin: 8px 0 8px;
+  font-family: var(--serif);
+  font-size: clamp(2.3rem, 6vw, 3.2rem);
+  font-weight: 500;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.feed-head p {
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------- people strip */
+
+.feed-people {
+  margin: 0 calc(-1 * var(--gutter)) 22px;
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.feed-people::-webkit-scrollbar {
+  display: none;
+}
+
+.feed-people ul {
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  margin: 0;
+  padding: 4px 0 8px;
+  list-style: none;
+}
+
+.feed-person {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  width: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.feed-person-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  /* an engraved gold bezel instead of a rainbow ring */
+  background: conic-gradient(from 210deg, #8a6a2f, #ebd3a0, #c9a35c, #f5e6c4, #8a6a2f);
+  transition: transform 0.3s var(--ease);
+}
+
+.feed-person-ring::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.feed-person-ring .avatar {
+  position: relative;
+}
+
+.feed-person:hover .feed-person-ring,
+.feed-person:focus-visible .feed-person-ring {
+  transform: translateY(-2px);
+}
+
+.feed-person:focus-visible {
+  outline: none;
+}
+
+.feed-person:focus-visible .feed-person-ring {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--gold);
+}
+
+.feed-person.is-add .feed-person-ring {
+  background: var(--line-strong);
+}
+
+.feed-person-plus {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--gold);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--on-gold);
+}
+
+.feed-person-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ posts */
+
+.feed-list {
+  display: grid;
+  gap: 28px;
+}
+
+.feed-post {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  box-shadow: 0 30px 60px -48px rgba(0, 0, 0, 0.8);
+  animation: rise 0.6s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+.feed-post-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.feed-post-avatar {
+  display: block;
+  line-height: 0;
+  text-decoration: none;
+}
+
+.feed-post-avatar.is-house {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.feed-post-who {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.feed-post-who p {
+  overflow: hidden;
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.feed-post-name {
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+a.feed-post-name:hover {
+  color: var(--gold-text);
+}
+
+.feed-post-place {
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 1.02rem;
+  font-style: italic;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gold-text);
+}
+
+.feed-post-place span {
+  color: var(--muted);
+}
+
+.feed-post-place:hover {
+  color: var(--gold-hi);
+}
+
+.feed-post-time {
+  align-self: start;
+  padding-top: 3px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+/* the photo: 4:5, like a print in a frame */
+.feed-post-media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-block: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 50% 42%, rgba(201, 163, 92, 0.16), transparent 62%),
+    var(--surface-2);
+  touch-action: manipulation; /* no double-tap zoom: a double tap likes */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.feed-post-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+
+.feed-post-emoji {
+  font-size: clamp(4rem, 18vw, 6.5rem);
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.35));
+}
+
+.feed-post-ribbon {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 5px 11px 6px;
+  border: 1px solid rgba(221, 189, 126, 0.55);
+  border-radius: 999px;
+  background: rgba(19, 16, 13, 0.58);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #ebd3a0;
+  pointer-events: none;
+}
+
+.feed-post-burst {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #f8efdf;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 1px rgba(201, 163, 92, 0.9));
+  pointer-events: none;
+  animation: feed-burst 0.9s var(--ease) both;
+}
+
+@keyframes feed-burst {
+  0% { opacity: 0; transform: scale(0.4); }
+  18% { opacity: 1; transform: scale(1.12); }
+  32% { transform: scale(0.96); }
+  44% { transform: scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.05); }
+}
+
+/* ------------------------------------------------------------- post body */
+
+.feed-post-body {
+  display: grid;
+  gap: 8px;
+  padding: 8px 14px 16px;
+}
+
+.feed-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -8px;
+}
+
+.feed-action {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transition: color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.feed-action:hover {
+  color: var(--gold-text);
+}
+
+.feed-action:active {
+  transform: scale(0.88);
+}
+
+.feed-action:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.feed-action.is-like.is-on {
+  color: var(--like);
+  animation: feed-pop 0.4s var(--ease);
+}
+
+@keyframes feed-pop {
+  40% { transform: scale(1.22); }
+}
+
+.feed-action.is-save {
+  margin-left: auto;
+  margin-right: -8px;
+}
+
+.feed-action.is-save.is-on {
+  color: var(--gold);
+}
+
+.feed-likes {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.feed-caption {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.feed-caption-name {
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+a.feed-caption-name:hover {
+  color: var(--gold-text);
+}
+
+.feed-more {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.feed-more:hover {
+  color: var(--gold-text);
+}
+
+.feed-gem-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+/* ----------------------------------------------------------- comments */
+
+.feed-comments {
+  display: grid;
+  gap: 8px;
+}
+
+.feed-view-all {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.feed-view-all:hover {
+  color: var(--gold-text);
+}
+
+.feed-view-all:disabled {
+  cursor: progress;
+}
+
+.feed-comment-list,
+.feed-thread {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-comment-list.is-full {
+  gap: 12px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 6px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.feed-comment {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--text);
+  animation: rise 0.4s var(--ease) both;
+}
+
+.feed-comment p {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.feed-comment time {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.feed-comment.is-reply {
+  margin-left: 14px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+.feed-comment-error {
+  font-size: 13.5px;
+  color: var(--danger);
+}
+
+.feed-comment-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.feed-comment-form .avatar {
+  flex: none;
+}
+
+.feed-comment-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.feed-comment-form input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.feed-comment-form input:focus {
+  outline: none;
+}
+
+.feed-comment-form:focus-within {
+  border-top-color: var(--line-strong);
+}
+
+.feed-comment-post {
+  flex: none;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-text);
+  cursor: pointer;
+  transition: opacity 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.feed-comment-post:hover {
+  color: var(--gold-hi);
+}
+
+.feed-comment-post:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* --------------------------------------------------------------- skeleton */
+
+.feed-post.is-skeleton {
+  animation: none;
+}
+
+.feed-post.is-skeleton .feed-post-body {
+  padding-top: 16px;
+}
+
+.feed-skeleton-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+
+/* ------------------------------------------------------------------- end */
+
+.feed-end {
+  display: grid;
+  place-items: center;
+  min-height: 80px;
+  margin-top: 28px;
+}
+
+.feed-loading {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.feed-caught-up {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+.feed-caught-up-mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  font-size: 16px;
+  color: var(--gold);
+}
+
+.feed-caught-up a {
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--gold-text);
+}
+
+@media (max-width: 600px) {
+  /* edge to edge on phones, like any feed */
+  .feed-page {
+    padding-inline: 0;
+  }
+
+  .feed-head,
+  .feed-people {
+    margin-inline: 0;
+    padding-inline: 16px;
+  }
+
+  .feed-list {
+    gap: 14px;
+  }
+
+  .feed-post {
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-page,
+  .feed-post,
+  .feed-post-burst,
+  .feed-action.is-like.is-on {
+    animation: none;
+  }
+}

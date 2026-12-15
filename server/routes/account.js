@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
-import { spotsCollection, usersCollection, ratingsCollection } from '../db.js'
+import { spotsCollection, usersCollection, ratingsCollection, commentsCollection, reportsCollection, passwordResetsCollection, imagesCollection, likesCollection } from '../db.js'
+import { removeSpots, removeComments, removePhotos } from '../removal.js'
 import { requireAuth, asyncRoute, toPublicUser, startSession, endSession } from '../auth.js'
 import {
   USERNAME_RE, EMAIL_RE, MIN_PASSWORD, LIMITS, AVATAR_MAX_CHARS, AVATAR_RE, messageForDuplicate,
@@ -123,7 +124,7 @@ router.patch('/password', asyncRoute(async (req, res) => {
   res.json({ user: toPublicUser(updated) })
 }))
 
-// DELETE /api/account — needs the password; removes the account, the gems it shared and its ratings
+// DELETE /api/account — needs the password; removes the account, the gems it shared, its ratings and comments
 router.delete('/', asyncRoute(async (req, res) => {
   if (!(await passwordMatches(req.user, req.body?.password))) {
     return res.status(403).json({ error: 'Your password isn’t right.', field: 'password' })
@@ -132,15 +133,18 @@ router.delete('/', asyncRoute(async (req, res) => {
   const shared = await spotsCollection.find({ createdBy: req.user._id }, { projection: { _id: 1 } }).toArray()
   const sharedIds = shared.map((spot) => spot._id)
 
-  if (sharedIds.length > 0) {
-    await spotsCollection.deleteMany({ _id: { $in: sharedIds } })
-    await ratingsCollection.deleteMany({ spotId: { $in: sharedIds } })
-    await usersCollection.updateMany(
-      { favourites: { $in: sharedIds } },
-      { $pull: { favourites: { $in: sharedIds } } },
-    )
-  }
+  await removeSpots(sharedIds)
   await ratingsCollection.deleteMany({ userId: req.user._id })
+  // photos they added to other people's gems
+  const ownPhotos = await imagesCollection.find({ createdBy: req.user._id }, { projection: { _id: 1 } }).toArray()
+  await removePhotos(ownPhotos.map((p) => p._id))
+  // their comments, the replies under them, and their likes on other comments
+  const ownComments = await commentsCollection.find({ userId: req.user._id }, { projection: { _id: 1 } }).toArray()
+  await removeComments(ownComments.map((c) => c._id))
+  await commentsCollection.updateMany({ likes: req.user._id }, { $pull: { likes: req.user._id } })
+  await reportsCollection.deleteMany({ reporterId: req.user._id })
+  await likesCollection.deleteMany({ userId: req.user._id })
+  await passwordResetsCollection.deleteMany({ userId: req.user._id })
   await usersCollection.deleteOne({ _id: req.user._id })
 
   endSession(res)

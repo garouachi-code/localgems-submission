@@ -52,6 +52,32 @@ function UserMenu({ user, onSignOut }) {
           >
             Your account
           </a>
+          <a
+            href={`#/u/${encodeURIComponent(user.username)}`}
+            role="menuitem"
+            className="user-menu-item"
+            onClick={() => setIsOpen(false)}
+          >
+            Your public profile
+          </a>
+          <a
+            href="#/feed"
+            role="menuitem"
+            className="user-menu-item"
+            onClick={() => setIsOpen(false)}
+          >
+            The feed
+          </a>
+          {user.isAdmin && (
+            <a
+              href="#/moderation"
+              role="menuitem"
+              className="user-menu-item"
+              onClick={() => setIsOpen(false)}
+            >
+              Moderation
+            </a>
+          )}
           <button
             type="button"
             role="menuitem"

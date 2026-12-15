@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import Avatar from './Avatar'
 import SpotCard from './SpotCard'
+import StateMessage from './StateMessage'
+import { AccountSkeleton, SpotCardSkeleton } from './Skeletons'
 import { fileToAvatar } from '../data/avatar'
-import { changeEmail, changePassword, deleteAccount, updateProfile } from '../data/api'
+import { changeEmail, changePassword, deleteAccount, logoutEverywhere, updateProfile } from '../data/api'
 
 const BIO_MAX = 160
 
@@ -266,6 +268,52 @@ function PasswordForm({ onUserChange }) {
   )
 }
 
+// ------------------------------------------------------------ all sessions
+
+// "Signed in on a shared or lost device?" Ends every session, this one included.
+function SignOutEverywhere({ onSignedOut }) {
+  const [isConfirming, setIsConfirming] = useState(false)
+  const [isWorking, setIsWorking] = useState(false)
+  const [status, setStatus] = useState(null)
+
+  async function handleConfirm() {
+    setIsWorking(true)
+    try {
+      await logoutEverywhere()
+      await onSignedOut()
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+      setIsWorking(false)
+    }
+  }
+
+  return (
+    <div className="account-sessions">
+      <p className="account-note">
+        Signed in on a shared or lost device? Sign out everywhere, including here.
+        You’ll stay signed out on every device until you sign in again.
+      </p>
+      {isConfirming ? (
+        <div className="account-sessions-actions">
+          <button type="button" className="btn-secondary" onClick={() => setIsConfirming(false)} disabled={isWorking}>
+            Cancel
+          </button>
+          <button type="button" className="btn-primary" onClick={handleConfirm} disabled={isWorking}>
+            {isWorking ? 'Signing out…' : 'Yes, sign out everywhere'}
+          </button>
+        </div>
+      ) : (
+        <div className="account-sessions-actions">
+          <button type="button" className="btn-secondary" onClick={() => setIsConfirming(true)}>
+            Sign out of all devices
+          </button>
+        </div>
+      )}
+      <FormStatus status={status} />
+    </div>
+  )
+}
+
 // ----------------------------------------------------------------- danger zone
 
 function DeleteAccount({ onDeleted }) {
@@ -320,13 +368,28 @@ function DeleteAccount({ onDeleted }) {
 
 // --------------------------------------------------------------------- page
 
-function SpotList({ spots, emptyText, emptyAction, cardHandlers }) {
+function SpotList({ spots, status, emptyIcon, emptyTitle, emptyText, emptyAction, cardHandlers }) {
+  if (status === 'loading') {
+    return (
+      <div className="account-spot-grid" aria-busy="true">
+        <span className="visually-hidden" role="status">Loading gems…</span>
+        <SpotCardSkeleton />
+        <SpotCardSkeleton />
+      </div>
+    )
+  }
+  if (status === 'error') {
+    return (
+      <StateMessage compact tone="error" icon="tea" title="Your gems didn’t load">
+        Check your connection, then reload the page.
+      </StateMessage>
+    )
+  }
   if (spots.length === 0) {
     return (
-      <div className="account-empty">
-        <p>{emptyText}</p>
-        {emptyAction}
-      </div>
+      <StateMessage compact icon={emptyIcon} title={emptyTitle} actions={emptyAction}>
+        {emptyText}
+      </StateMessage>
     )
   }
   return (
@@ -338,9 +401,9 @@ function SpotList({ spots, emptyText, emptyAction, cardHandlers }) {
   )
 }
 
-function AccountPage({ user, isAuthReady, spots, onSignIn, onUserChange, onAccountDeleted, onAddGem, cardHandlers }) {
+function AccountPage({ user, isAuthReady, spots, spotsStatus, onSignIn, onUserChange, onAccountDeleted, onSignedOutEverywhere, onAddGem, cardHandlers }) {
   if (!isAuthReady) {
-    return <main className="account"><p className="empty-state">One moment…</p></main>
+    return <main className="account"><AccountSkeleton /></main>
   }
 
   if (!user) {
@@ -358,6 +421,8 @@ function AccountPage({ user, isAuthReady, spots, onSignIn, onUserChange, onAccou
 
   const shared = spots.filter((spot) => spot.author?.id === user.id)
   const favourites = spots.filter((spot) => spot.isFavourite)
+  // counts read "–" until the gems have actually loaded, never a misleading 0
+  const countOf = (list) => (spotsStatus === 'ready' ? list.length : '–')
 
   return (
     <main className="account">
@@ -382,11 +447,11 @@ function AccountPage({ user, isAuthReady, spots, onSignIn, onUserChange, onAccou
         <dl className="account-stats">
           <div>
             <dt>Gems shared</dt>
-            <dd>{shared.length}</dd>
+            <dd>{countOf(shared)}</dd>
           </div>
           <div>
             <dt>Favourites</dt>
-            <dd>{favourites.length}</dd>
+            <dd>{countOf(favourites)}</dd>
           </div>
         </dl>
       </header>
@@ -398,22 +463,30 @@ function AccountPage({ user, isAuthReady, spots, onSignIn, onUserChange, onAccou
           <EmailForm user={user} onUserChange={onUserChange} />
           <div className="account-divider" />
           <PasswordForm onUserChange={onUserChange} />
+          <div className="account-divider" />
+          <SignOutEverywhere onSignedOut={onSignedOutEverywhere} />
         </Panel>
       </div>
 
-      <Panel eyebrow="Your gems" title={`Shared by you (${shared.length})`} className="is-full">
+      <Panel eyebrow="Your gems" title={`Shared by you (${countOf(shared)})`} className="is-full">
         <SpotList
           spots={shared}
-          emptyText="You haven’t shared a gem yet. Know a place the guidebooks missed?"
+          status={spotsStatus}
+          emptyIcon="gem"
+          emptyTitle="You haven’t shared a gem yet"
+          emptyText="Know a place the guidebooks missed? Add it for everyone."
           emptyAction={<button type="button" className="btn-primary" onClick={onAddGem}>Share a gem</button>}
           cardHandlers={cardHandlers}
         />
       </Panel>
 
-      <Panel eyebrow="Saved" title={`Your favourites (${favourites.length})`} className="is-full">
+      <Panel eyebrow="Saved" title={`Your favourites (${countOf(favourites)})`} className="is-full">
         <SpotList
           spots={favourites}
-          emptyText="Nothing saved yet. Tap the ♡ on any gem to keep it here."
+          status={spotsStatus}
+          emptyIcon="seal"
+          emptyTitle="Nothing saved yet"
+          emptyText="Tap the ♡ on any gem to keep it here."
           emptyAction={<a href="#collection" className="btn-secondary">Browse the gems</a>}
           cardHandlers={cardHandlers}
         />

@@ -492,3 +492,139 @@ a.user-menu-item {
     width: 100%;
   }
 }
+
+/* ------------------------------------------------- sign out everywhere */
+
+.account-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.account-sessions-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.account-sessions-actions .btn-primary,
+.account-sessions-actions .btn-secondary {
+  padding: 11px 20px;
+}
+
+.account-sessions-actions button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* --------------------------------------------------------- public profile */
+
+.profile-own {
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.profile-own a {
+  margin-left: 4px;
+  color: var(--gold-text);
+  text-underline-offset: 3px;
+}
+
+.profile-comments {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-comments li {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.profile-comments li:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+.profile-comments blockquote {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.profile-comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.profile-comment-meta a {
+  color: var(--gold-text);
+  text-decoration: none;
+}
+
+.profile-comment-meta a:hover {
+  color: var(--gold-hi);
+}
+
+.profile-comment-meta .comment-edited {
+  margin-left: 4px;
+}
+
+/* names that open someone's profile */
+.person-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s var(--ease);
+}
+
+.person-link:hover,
+.person-link:focus-visible {
+  color: var(--gold-hi);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* three counts on a phone: share the width instead of overflowing it */
+@media (max-width: 640px) {
+  .profile .account-stats {
+    width: 100%;
+  }
+
+  .profile .account-stats div {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 6px;
+  }
+
+  .profile .account-stats dt {
+    letter-spacing: 0.16em;
+  }
+}
+
+/* -------------------------------------------------------- reset password */
+
+.reset-page {
+  max-width: calc(560px + 2 * var(--gutter));
+  padding-top: clamp(40px, 8vw, 90px);
+  padding-bottom: clamp(60px, 10vw, 120px);
+}
+
+.reset-handle {
+  color: var(--gold-text);
+}
+
+.reset-checking {
+  text-align: center;
+  color: var(--muted);
+}

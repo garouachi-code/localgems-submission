@@ -1,9 +1,20 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import StarRating from './StarRating'
 import StarInput from './StarInput'
 import Avatar from './Avatar'
 import SpotCard from './SpotCard'
+import Comments from './Comments'
+import GemGallery from './GemGallery'
+import GemImage from './GemImage'
+import StateMessage from './StateMessage'
+import { SpotPageSkeleton } from './Skeletons'
 import { sizedImage } from '../data/images'
+import { directionsUrl } from '../data/geo'
+import { timeAgo, fullDate } from '../data/time'
+import { profileHref } from '../hooks/useRoute'
+
+// Leaflet loads only on gems that have a place on the map
+const SpotMiniMap = lazy(() => import('./SpotMiniMap'))
 
 function BackLink() {
   return (
@@ -38,18 +49,33 @@ function Menu({ items }) {
 }
 
 // A gem's own page: #/gem/<id>
-function SpotPage({ spot, status, related, onToggleFavourite, onRate, onClearRating, onRemove, cardHandlers }) {
+function SpotPage({ spot, status, onRetry, related, onToggleFavourite, onRate, onClearRating, onRemove, onReport, onEdit, cardHandlers, commentsProps, galleryProps }) {
   const [confirmingRemove, setConfirmingRemove] = useState(false)
 
   if (!spot) {
     return (
       <main className="gem-page">
         <BackLink />
-        <p className="empty-state">
-          {status === 'loading' && 'Finding this gem…'}
-          {status === 'error' && 'The collection is resting. Make sure the backend is running.'}
-          {status === 'ready' && 'This gem couldn’t be found. It may have been removed by the person who shared it.'}
-        </p>
+        {status === 'loading' && <SpotPageSkeleton />}
+        {status === 'error' && (
+          <StateMessage
+            tone="error"
+            icon="tea"
+            title="This gem is out of reach"
+            actions={<button type="button" className="btn-primary" onClick={onRetry}>Try again</button>}
+          >
+            We couldn’t load it just now. Check your connection and try again.
+          </StateMessage>
+        )}
+        {status === 'ready' && (
+          <StateMessage
+            icon="door"
+            title="This gem has moved on"
+            actions={<a href="#collection" className="btn-primary">Browse all gems</a>}
+          >
+            We couldn’t find it. It may have been removed by the person who shared it, or the link is mistyped.
+          </StateMessage>
+        )}
       </main>
     )
   }
@@ -61,17 +87,24 @@ function SpotPage({ spot, status, related, onToggleFavourite, onRate, onClearRat
       <BackLink />
 
       <header className={`gem-banner${spot.imageUrl ? '' : ' is-plain'}`}>
-        {spot.imageUrl ? (
-          <img src={sizedImage(spot.imageUrl, 1600, 900)} alt={spot.name} />
-        ) : (
-          <span className="gem-banner-emoji" aria-hidden="true">{spot.emoji}</span>
-        )}
+        <GemImage
+          src={spot.imageUrl ? sizedImage(spot.imageUrl, 1600, 900) : null}
+          alt={spot.name}
+          fallback={<span className="gem-banner-emoji" aria-hidden="true">{spot.emoji}</span>}
+        />
         <div className="gem-banner-text">
           <span className="gem-banner-place">{spot.neighbourhood}</span>
           <h1>{spot.name}</h1>
           <div className="gem-banner-meta">
             <span className={`vibe-tag vibe-${spot.vibe}`}>{spot.vibe}</span>
             <StarRating rating={spot.rating} count={spot.ratingCount} size="large" />
+            <button
+              type="button"
+              className="gem-banner-comments"
+              onClick={() => document.getElementById('comments-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              💬 {spot.commentCount ?? 0} {(spot.commentCount ?? 0) === 1 ? 'comment' : 'comments'}
+            </button>
           </div>
         </div>
       </header>
@@ -84,9 +117,18 @@ function SpotPage({ spot, status, related, onToggleFavourite, onRate, onClearRat
             <p className="spot-detail-author">
               <Avatar person={spot.author} size={40} />
               <span>
-                Shared by <strong>{authorName}</strong>{' '}
-                <span className="spot-detail-handle">@{spot.author.username}</span>
+                Shared by{' '}
+                <a className="person-link" href={profileHref(spot.author.username)}>
+                  <strong>{authorName}</strong>{' '}
+                  <span className="spot-detail-handle">@{spot.author.username}</span>
+                </a>
               </span>
+            </p>
+          )}
+
+          {spot.editedAt && (
+            <p className="gem-edited">
+              Updated <time dateTime={spot.editedAt} title={fullDate(spot.editedAt)}>{timeAgo(spot.editedAt)}</time>
             </p>
           )}
 
@@ -103,6 +145,10 @@ function SpotPage({ spot, status, related, onToggleFavourite, onRate, onClearRat
               <Menu items={spot.menu} />
             </section>
           )}
+
+          <GemGallery spot={spot} {...galleryProps} />
+
+          <Comments spotId={spot.id} {...commentsProps} />
         </article>
 
         <aside className="gem-aside">
@@ -138,6 +184,17 @@ function SpotPage({ spot, status, related, onToggleFavourite, onRate, onClearRat
               )}
             </div>
 
+            {spot.location && (
+              <div className="gem-aside-block gem-where">
+                <Suspense fallback={<div className="gem-mini-map is-loading" aria-hidden="true" />}>
+                  <SpotMiniMap location={spot.location} emoji={spot.emoji} name={spot.name} />
+                </Suspense>
+                <a className="gem-directions" href={directionsUrl(spot.location)} target="_blank" rel="noopener noreferrer">
+                  Get directions ↗
+                </a>
+              </div>
+            )}
+
             {(spot.address || spot.hours) && (
               <dl className="gem-aside-block gem-facts">
                 {spot.address && (
@@ -165,6 +222,12 @@ function SpotPage({ spot, status, related, onToggleFavourite, onRate, onClearRat
                 {spot.isFavourite ? '♥ Saved' : '♡ Save to favourites'}
               </button>
 
+              {spot.canEdit && (
+                <button type="button" className="btn-secondary" onClick={() => onEdit(spot)}>
+                  Edit this gem
+                </button>
+              )}
+
               {spot.canDelete && (confirmingRemove ? (
                 <div className="gem-remove-confirm">
                   <p>Remove this gem for good?</p>
@@ -182,6 +245,16 @@ function SpotPage({ spot, status, related, onToggleFavourite, onRate, onClearRat
                   Remove this gem
                 </button>
               ))}
+
+              {!spot.canDelete && (
+                <button
+                  type="button"
+                  className="text-btn gem-report"
+                  onClick={() => onReport({ type: 'spot', id: spot.id, label: spot.name })}
+                >
+                  Report a problem with this gem
+                </button>
+              )}
             </div>
           </div>
         </aside>

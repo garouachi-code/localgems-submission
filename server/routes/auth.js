@@ -1,10 +1,14 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { usersCollection } from '../db.js'
-import { startSession, endSession, toPublicUser, asyncRoute } from '../auth.js'
+import { startSession, endSession, toPublicUser, asyncRoute, requireAuth } from '../auth.js'
 import { USERNAME_RE, EMAIL_RE, MIN_PASSWORD, LIMITS, messageForDuplicate } from '../validation.js'
 
 export const router = Router()
+
+// Checked against when the account doesn't exist, so a wrong username takes as
+// long to answer as a wrong password: timing can't reveal who has an account.
+const DUMMY_HASH = await bcrypt.hash('not-a-real-password', 12)
 
 
 // POST /api/auth/register — create an account and sign it in
@@ -69,12 +73,22 @@ router.post('/login', asyncRoute(async (req, res) => {
 
   // Same message whether the account exists or not, so the form can't be used
   // to find out which emails are registered.
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+  const passwordOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH)
+  if (!user || !passwordOk) {
     return res.status(401).json({ error: 'Wrong email/username or password.' })
   }
 
-  startSession(res, user)
-  res.json({ user: toPublicUser(user) })
+  // One device at a time: bumping sessionVersion ends the session on every
+  // other device, so only the browser that just signed in stays signed in.
+  const signedIn = await usersCollection.findOneAndUpdate(
+    { _id: user._id },
+    { $inc: { sessionVersion: 1 } },
+    { returnDocument: 'after' },
+  )
+  if (!signedIn) return res.status(401).json({ error: 'Wrong email/username or password.' })
+
+  startSession(res, signedIn)
+  res.json({ user: toPublicUser(signedIn) })
 }))
 
 // POST /api/auth/logout — end the session
@@ -82,6 +96,14 @@ router.post('/logout', (req, res) => {
   endSession(res)
   res.status(204).end()
 })
+
+// POST /api/auth/logout-all — end every session of this account, on every
+// device (this one included), e.g. after signing in on a shared computer.
+router.post('/logout-all', requireAuth, asyncRoute(async (req, res) => {
+  await usersCollection.updateOne({ _id: req.user._id }, { $inc: { sessionVersion: 1 } })
+  endSession(res)
+  res.status(204).end()
+}))
 
 // GET /api/auth/me — who is signed in (user is null for visitors)
 router.get('/me', (req, res) => {
