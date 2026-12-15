@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
-import { ObjectId } from 'mongodb'
 import { usersCollection } from './db.js'
+import { toObjectId } from './utils.js'
 
 const SECRET = process.env.JWT_SECRET
 if (!SECRET || SECRET === 'change-me') {
@@ -96,8 +96,9 @@ export async function loadUser(req, res, next) {
     const signedInAt = claims.at ?? iat // tokens from before this change have no `at`
     const tooOld = nowSeconds() - signedInAt > MAX_DAYS * DAY_SECONDS
 
-    if (!tooOld && ObjectId.isValid(sub)) {
-      const user = await usersCollection.findOne({ _id: new ObjectId(sub) })
+    const userId = tooOld ? null : toObjectId(sub)
+    if (userId) {
+      const user = await usersCollection.findOne({ _id: userId })
       // a token from before the last password change or "sign out everywhere" no longer counts
       if (user && (user.sessionVersion ?? 0) === v) req.user = user
     }

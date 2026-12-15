@@ -1,4 +1,9 @@
-// Rules shared by sign-up and the account page.
+// Validation rules and limits, in one place. The routes check a request
+// against them first (so the person gets a clear message), and schemas.js
+// builds the database's own validators from the same numbers, so the two can
+// never disagree.
+
+// ---------------------------------------------------------------- accounts
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -19,6 +24,31 @@ export function messageForDuplicate(error) {
   const field = error.keyPattern?.email ? 'email' : 'username'
   return `That ${field} is already taken.`
 }
+
+// ---------------------------------------------------------------- gems
+
+// The vibes a gem can have. The browser offers the same list
+// (localgems/src/data/spots.js, VIBES): keep the two in step.
+export const VIBES = ['chill', 'foodie', 'hidden', 'outdoor', 'cultural']
+
+// The longest each written field of a gem may be, and the menu's size.
+export const SPOT_FIELD_MAX = { name: 80, neighbourhood: 60, emoji: 16, description: 600, address: 160, notes: 500, hours: 120 }
+export const MENU_MAX = { items: 30, item: 100 }
+
+// Comments, photo captions and reports.
+export const COMMENT_MAX = 500
+export const CAPTION_MAX = 140
+export const REPORT_DETAILS_MAX = 300
+
+// What someone may report each kind of content for. The browser shows the
+// matching labels (localgems/src/data/reports.js); keep the two lists in step.
+export const REPORT_REASONS = {
+  spot: ['spam', 'offensive', 'misleading', 'closed', 'photo', 'other'],
+  comment: ['spam', 'offensive', 'harassment', 'other'],
+  photo: ['offensive', 'notthisplace', 'spam', 'other'],
+}
+
+// ---------------------------------------------------------------- photos
 
 // Gem photos also arrive resized by the browser (longest side 1600px, JPEG,
 // usually 150–600 KB). The base64 text is capped at ~1.4 MB (~1 MB of image).

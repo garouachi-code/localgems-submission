@@ -1,8 +1,8 @@
 import { Router } from 'express'
-import { ObjectId } from 'mongodb'
-import { spotsCollection, usersCollection, imagesCollection, likesCollection, commentsCollection } from '../db.js'
+import { spotsCollection, imagesCollection, likesCollection, commentsCollection } from '../db.js'
 import { requireAuth, asyncRoute } from '../auth.js'
 import { shapeSpots } from './spots.js'
+import { toObjectId, WITHOUT_BYTES, publicAuthor, findByIds, authorsByIds } from '../utils.js'
 
 export const router = Router()
 
@@ -14,10 +14,8 @@ export const router = Router()
 const PAGE = 10
 const MAX_PAGE = 24
 const SAME_UPLOAD_MS = 2 * 60 * 1000 // a gem's own photo is stored moments after the gem
-const WITHOUT_BYTES = { projection: { data: 0 } }
 const LIKEABLE = { spot: spotsCollection, photo: imagesCollection }
 
-const toObjectId = (value) => (typeof value === 'string' && ObjectId.isValid(value) ? new ObjectId(value) : null)
 const newer = (a, b) => a.toHexString() > b.toHexString()
 const createdAtOf = (doc) => doc.createdAt ?? doc._id.getTimestamp()
 
@@ -26,15 +24,6 @@ function isGemsOwnPhoto(photo, spot) {
     spot.createdBy && photo.createdBy?.equals(spot.createdBy)
       && Math.abs(createdAtOf(photo) - createdAtOf(spot)) < SAME_UPLOAD_MS,
   )
-}
-
-async function authorsOf(docs) {
-  const ids = [...new Set(docs.filter((d) => d.createdBy).map((d) => d.createdBy.toString()))].map((id) => new ObjectId(id))
-  if (ids.length === 0) return new Map()
-  const users = await usersCollection.find({ _id: { $in: ids } }, { projection: { username: 1, displayName: 1, avatar: 1 } }).toArray()
-  return new Map(users.map((u) => [u._id.toString(), {
-    id: u._id.toString(), username: u.username, displayName: u.displayName, avatar: u.avatar ?? null,
-  }]))
 }
 
 // Like counts, and whether the viewer liked each one, in one query.
@@ -72,19 +61,11 @@ async function previewCommentsFor(spotIds) {
     { $group: { _id: '$spotId', latest: { $push: { _id: '$_id', userId: '$userId', text: '$text', createdAt: '$createdAt' } } } },
     { $project: { latest: { $slice: ['$latest', PREVIEW_COMMENTS] } } },
   ]).toArray()
-  const userIds = [...new Set(rows.flatMap((r) => r.latest.map((c) => c.userId.toString())))].map((id) => new ObjectId(id))
-  const users = userIds.length === 0 ? [] : await usersCollection
-    .find({ _id: { $in: userIds } }, { projection: { username: 1, displayName: 1, avatar: 1 } }).toArray()
-  const byId = new Map(users.map((u) => [u._id.toString(), u]))
+  const authors = await authorsByIds(rows.flatMap((r) => r.latest.map((c) => c.userId)))
   return new Map(rows.map((row) => [row._id.toString(), row.latest.reverse().flatMap((c) => {
-    const author = byId.get(c.userId.toString())
+    const author = authors.get(c.userId.toString())
     if (!author) return []
-    return [{
-      id: c._id.toString(),
-      text: c.text,
-      createdAt: c.createdAt,
-      author: { id: author._id.toString(), username: author.username, displayName: author.displayName, avatar: author.avatar ?? null },
-    }]
+    return [{ id: c._id.toString(), text: c.text, createdAt: c.createdAt, author: publicAuthor(author) }]
   })]))
 }
 
@@ -115,11 +96,9 @@ router.get('/feed', asyncRoute(async (req, res) => {
 
   // every gem a post points at: the new ones, and the ones the photos belong to
   const known = new Map(spotDocs.map((s) => [s._id.toString(), s]))
-  const missing = [...new Set(photoDocs.map((p) => p.spotId?.toString()).filter((id) => id && !known.has(id)))]
-  if (missing.length > 0) {
-    const others = await spotsCollection.find({ _id: { $in: missing.map((id) => new ObjectId(id)) } }).toArray()
-    for (const spot of others) known.set(spot._id.toString(), spot)
-  }
+  const missing = photoDocs.map((p) => p.spotId).filter((id) => id && !known.has(id.toString()))
+  const others = await findByIds(spotsCollection, missing)
+  for (const [id, spot] of others) known.set(id, spot)
 
   const candidates = [
     ...spotDocs.map((spot) => ({ _id: spot._id, targetType: 'spot', spot })),
@@ -138,7 +117,7 @@ router.get('/feed', asyncRoute(async (req, res) => {
   const spotsUsed = [...new Map(page.map((p) => [p.spot._id.toString(), p.spot])).values()]
   const [shaped, authors, likes, previews] = await Promise.all([
     shapeSpots(spotsUsed, req.user),
-    authorsOf([...spotsUsed, ...page.filter((p) => p.photo).map((p) => p.photo)]),
+    authorsByIds([...spotsUsed, ...page.filter((p) => p.photo).map((p) => p.photo)].map((doc) => doc.createdBy)),
     likesFor(page, req.user),
     previewCommentsFor(spotsUsed.map((s) => s._id)),
   ])
@@ -152,7 +131,7 @@ router.get('/feed', asyncRoute(async (req, res) => {
       id: post._id.toString(),
       kind: post.photo ? 'photo' : 'gem',
       createdAt: createdAtOf(source),
-      author: source.createdBy ? authors.get(source.createdBy.toString()) ?? null : null,
+      author: source.createdBy ? publicAuthor(authors.get(source.createdBy.toString())) : null,
       imageUrl: post.photo ? `/api/images/${post._id}` : spot.imageUrl || '',
       caption: post.photo ? post.photo.caption ?? '' : spot.description ?? '',
       spot,

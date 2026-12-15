@@ -1,28 +1,19 @@
 import { Router } from 'express'
-import { ObjectId } from 'mongodb'
-import { spotsCollection, usersCollection, commentsCollection, reportsCollection, imagesCollection } from '../db.js'
+import { spotsCollection, commentsCollection, reportsCollection, imagesCollection } from '../db.js'
 import { requireAuth, requireAdmin, asyncRoute } from '../auth.js'
 import { removeSpots, removeComments, removePhotos } from '../removal.js'
+import { REPORT_REASONS, REPORT_DETAILS_MAX } from '../validation.js'
+import { toObjectId, WITHOUT_BYTES, publicAuthor, findByIds, authorsByIds } from '../utils.js'
 
 export const router = Router()
 
-// What someone may report each kind of content for. The browser shows the
-// matching labels (localgems/src/data/reports.js); keep the two lists in step.
-export const REPORT_REASONS = {
-  spot: ['spam', 'offensive', 'misleading', 'closed', 'photo', 'other'],
-  comment: ['spam', 'offensive', 'harassment', 'other'],
-  photo: ['offensive', 'notthisplace', 'spam', 'other'],
-}
-export const REPORT_DETAILS_MAX = 300
+// (The reasons someone may give for each kind of report, REPORT_REASONS, live
+// in validation.js so the database validator uses the same list.)
 
 const collections = { spot: spotsCollection, comment: commentsCollection, photo: imagesCollection }
 const ownerField = { spot: 'createdBy', comment: 'userId', photo: 'createdBy' }
 
-function toObjectId(value) {
-  return typeof value === 'string' && ObjectId.isValid(value) ? new ObjectId(value) : null
-}
-
-// Reads { targetType, targetId } from the body and finds that gem or comment.
+// Reads { targetType, targetId } from the body and finds that gem, comment or photo.
 // Answers the request itself (and returns null) when something is off.
 async function findTarget(req, res) {
   const { targetType } = req.body ?? {}
@@ -31,8 +22,7 @@ async function findTarget(req, res) {
     res.status(400).json({ error: 'Say which gem or comment this is about.' })
     return null
   }
-  // (never load a photo's bytes just to check it exists)
-  const doc = await collections[targetType].findOne({ _id: targetId }, { projection: { data: 0 } })
+  const doc = await collections[targetType].findOne({ _id: targetId }, WITHOUT_BYTES)
   if (!doc) {
     res.status(404).json({ error: `That ${targetType === 'spot' ? 'gem' : targetType} no longer exists.` })
     return null
@@ -81,18 +71,6 @@ router.post('/', requireAuth, asyncRoute(async (req, res) => {
 
 // ---------------------------------------------------------------- moderators
 
-function publicAuthor(user) {
-  return user
-    ? { id: user._id.toString(), username: user.username, displayName: user.displayName, avatar: user.avatar ?? null }
-    : null
-}
-
-async function byId(collection, ids, projection) {
-  if (ids.length === 0) return new Map()
-  const docs = await collection.find({ _id: { $in: ids } }, { projection }).toArray()
-  return new Map(docs.map((doc) => [doc._id.toString(), doc]))
-}
-
 // GET /api/reports — the open queue, one entry per reported gem or comment,
 // most-reported first. Reporters stay anonymous, even to moderators.
 router.get('/', requireAdmin, asyncRoute(async (req, res) => {
@@ -113,20 +91,19 @@ router.get('/', requireAdmin, asyncRoute(async (req, res) => {
   ]).toArray()
 
   const idsOf = (type) => groups.filter((g) => g._id.targetType === type).map((g) => g._id.targetId)
-  const comments = await byId(commentsCollection, idsOf('comment'), { text: 1, userId: 1, spotId: 1, parentId: 1, createdAt: 1 })
-  const photos = await byId(imagesCollection, idsOf('photo'), { spotId: 1, createdBy: 1, caption: 1, createdAt: 1 })
+  const comments = await findByIds(commentsCollection, idsOf('comment'), { text: 1, userId: 1, spotId: 1, parentId: 1, createdAt: 1 })
+  const photos = await findByIds(imagesCollection, idsOf('photo'), { spotId: 1, createdBy: 1, caption: 1, createdAt: 1 })
   const spotIds = [
     ...idsOf('spot'),
     ...[...comments.values()].map((c) => c.spotId),
     ...[...photos.values()].map((p) => p.spotId),
   ]
-  const spots = await byId(spotsCollection, spotIds, { name: 1, emoji: 1, neighbourhood: 1, description: 1, createdBy: 1 })
-  const authorIds = [
-    ...[...spots.values()].map((s) => s.createdBy).filter(Boolean),
+  const spots = await findByIds(spotsCollection, spotIds, { name: 1, emoji: 1, neighbourhood: 1, description: 1, createdBy: 1 })
+  const authors = await authorsByIds([
+    ...[...spots.values()].map((s) => s.createdBy),
     ...[...comments.values()].map((c) => c.userId),
-    ...[...photos.values()].map((p) => p.createdBy).filter(Boolean),
-  ]
-  const authors = await byId(usersCollection, authorIds, { username: 1, displayName: 1, avatar: 1 })
+    ...[...photos.values()].map((p) => p.createdBy),
+  ])
 
   const items = []
   for (const group of groups) {

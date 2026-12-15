@@ -91,16 +91,27 @@ router.post('/login', asyncRoute(async (req, res) => {
   res.json({ user: toPublicUser(signedIn) })
 }))
 
-// POST /api/auth/logout — end the session
-router.post('/logout', (req, res) => {
+// Signs the account out on the server too: bumping sessionVersion makes every
+// token issued so far stop working (see auth.js), so a copy of the cookie
+// taken before logging out can't be replayed afterwards.
+async function revokeSessions(user) {
+  await usersCollection.updateOne({ _id: user._id }, { $inc: { sessionVersion: 1 } })
+}
+
+// POST /api/auth/logout — end the session. When someone is signed in, their
+// token is also revoked server-side, not just deleted from this browser.
+// (An account is only signed in on one device at a time, so this is the same
+// as logout-all; signed-out visitors just get the cookie cleared.)
+router.post('/logout', asyncRoute(async (req, res) => {
+  if (req.user) await revokeSessions(req.user)
   endSession(res)
   res.status(204).end()
-})
+}))
 
 // POST /api/auth/logout-all — end every session of this account, on every
 // device (this one included), e.g. after signing in on a shared computer.
 router.post('/logout-all', requireAuth, asyncRoute(async (req, res) => {
-  await usersCollection.updateOne({ _id: req.user._id }, { $inc: { sessionVersion: 1 } })
+  await revokeSessions(req.user)
   endSession(res)
   res.status(204).end()
 }))

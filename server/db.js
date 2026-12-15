@@ -1,6 +1,7 @@
 import { MongoClient } from 'mongodb'
 import dns from 'dns'
 import 'dotenv/config'
+import { applySchemas } from './schemas.js'
 
 // This machine's configured DNS resolver refuses the SRV/TXT lookups that
 // mongodb+srv:// connection strings require, even though public resolvers
@@ -16,6 +17,14 @@ const client = new MongoClient(uri)
 await client.connect()
 
 export const db = client.db('localgems')
+
+// Every collection's shape is checked by MongoDB itself ($jsonSchema
+// validators, see schemas.js). Applied before the indexes below, which would
+// otherwise create the collections without a validator.
+await applySchemas(db)
+
+// Indexes: each one below serves a query the API runs, or enforces a rule
+// (unique = "only one of these"). docs/entity-diagram.md lists them all.
 export const spotsCollection = db.collection('spots')
 // `location` is an optional GeoJSON point; gems without one are simply left out.
 await spotsCollection.createIndex({ location: '2dsphere' })

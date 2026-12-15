@@ -1,9 +1,10 @@
 import { Router } from 'express'
-import { ObjectId, Binary } from 'mongodb'
-import { spotsCollection, usersCollection, imagesCollection } from '../db.js'
+import { Binary } from 'mongodb'
+import { spotsCollection, imagesCollection } from '../db.js'
 import { requireAuth, asyncRoute, isAdmin } from '../auth.js'
-import { parsePhoto } from '../validation.js'
+import { parsePhoto, CAPTION_MAX } from '../validation.js'
 import { removePhotos, imageIdFromUrl } from '../removal.js'
+import { toObjectId, WITHOUT_BYTES, publicAuthor, authorsByIds, findSpotOr404 } from '../utils.js'
 
 export const router = Router()
 
@@ -11,12 +12,8 @@ export const router = Router()
 // images collection ({ spotId, data, contentType, size, caption, createdBy,
 // createdAt }); the cover is whichever one the gem's imageUrl points at.
 
-export const CAPTION_MAX = 140
 const PER_PERSON_PER_GEM = 12
 const PER_GEM = 60
-
-const toObjectId = (value) => (typeof value === 'string' && ObjectId.isValid(value) ? new ObjectId(value) : null)
-const WITHOUT_BYTES = { projection: { data: 0 } }
 
 // Who may take a photo down: whoever added it, the gem's owner, a moderator.
 function canRemove(photo, spot, viewer) {
@@ -26,12 +23,8 @@ function canRemove(photo, spot, viewer) {
 // Who may choose the cover: the gem's owner or a moderator.
 const canChooseCover = (spot, viewer) => Boolean(viewer && (spot.createdBy?.equals(viewer._id) || isAdmin(viewer)))
 
-async function findSpot(req, res) {
-  const spotId = toObjectId(req.params.id)
-  const spot = spotId && await spotsCollection.findOne({ _id: spotId }, { projection: { createdBy: 1, imageUrl: 1 } })
-  if (!spot) res.status(404).json({ error: 'That gem no longer exists.' })
-  return spot
-}
+// The gem in the URL, with only what the gallery needs (or null after a 404).
+const findSpot = (req, res) => findSpotOr404(req, res, { createdBy: 1, imageUrl: 1 })
 
 // One photo, from the point of view of whoever is asking.
 function toClientPhoto(doc, spot, viewer, authors) {
@@ -42,21 +35,12 @@ function toClientPhoto(doc, spot, viewer, authors) {
     url,
     caption: doc.caption ?? '',
     createdAt: doc.createdAt,
-    author: author
-      ? { id: author._id.toString(), username: author.username, displayName: author.displayName, avatar: author.avatar ?? null }
-      : null,
+    author: publicAuthor(author),
     isCover: spot.imageUrl === url,
     isOwn: Boolean(viewer && doc.createdBy?.equals(viewer._id)),
     canDelete: canRemove(doc, spot, viewer),
     canMakeCover: canChooseCover(spot, viewer) && spot.imageUrl !== url,
   }
-}
-
-async function authorsOf(docs) {
-  const ids = [...new Set(docs.filter((d) => d.createdBy).map((d) => d.createdBy.toString()))].map((id) => new ObjectId(id))
-  if (ids.length === 0) return new Map()
-  const users = await usersCollection.find({ _id: { $in: ids } }, { projection: { username: 1, displayName: 1, avatar: 1 } }).toArray()
-  return new Map(users.map((u) => [u._id.toString(), u]))
 }
 
 // GET /api/spots/:id/photos — the gallery, cover first, then oldest to newest.
@@ -66,7 +50,7 @@ router.get('/spots/:id/photos', asyncRoute(async (req, res) => {
   if (!spot) return
 
   const docs = await imagesCollection.find({ spotId: spot._id }, WITHOUT_BYTES).sort({ createdAt: 1 }).toArray()
-  const authors = await authorsOf(docs)
+  const authors = await authorsByIds(docs.map((d) => d.createdBy))
   const photos = docs.map((doc) => toClientPhoto(doc, spot, req.user, authors))
   photos.sort((a, b) => Number(b.isCover) - Number(a.isCover))
 
@@ -154,7 +138,7 @@ router.put('/spots/:id/cover', requireAuth, asyncRoute(async (req, res) => {
   const spot = await findSpot(req, res)
   if (!spot) return
   if (!canChooseCover(spot, req.user)) {
-    return res.status(403).json({ error: 'Only the person who shared this gem can choose its cover.' })
+    return res.status(403).json({ error: 'Only the person who shared this gem (or a moderator) can choose its cover.' })
   }
 
   const photoId = toObjectId(req.body?.photoId)
