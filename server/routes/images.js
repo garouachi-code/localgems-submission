@@ -1,7 +1,7 @@
 import { Router } from 'express'
-import { ObjectId } from 'mongodb'
 import { imagesCollection } from '../db.js'
 import { asyncRoute } from '../auth.js'
+import { toObjectId } from '../utils.js'
 
 export const router = Router()
 
@@ -9,9 +9,8 @@ export const router = Router()
 // A photo never changes once uploaded (a new one gets a new id), so browsers
 // may cache it for a year.
 router.get('/:id', asyncRoute(async (req, res) => {
-  if (!ObjectId.isValid(req.params.id)) return res.status(404).end()
-
-  const image = await imagesCollection.findOne({ _id: new ObjectId(req.params.id) })
+  const imageId = toObjectId(req.params.id)
+  const image = imageId && await imagesCollection.findOne({ _id: imageId })
   if (!image) return res.status(404).end()
 
   res.set({

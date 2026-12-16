@@ -72,11 +72,26 @@ app.use('/api', feedRouter) // /api/feed, /api/likes/:type/:id
 app.use('/api', photosRouter) // /api/spots/:id/photos, /api/spots/:id/cover, /api/photos/:id
 app.use('/api', commentsRouter) // /api/spots/:id/comments and /api/comments/:id
 
-// Last stop for errors thrown in route handlers.
+// No route matched. This server only answers the API, so even an unknown
+// address gets a JSON error (not Express's HTML page) the frontend can show.
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found' })
+})
+
+// Last stop for errors thrown in route handlers or by the body parser.
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error)
+  // the body isn't valid JSON: the client's mistake, not the server's
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Malformed JSON body.' })
+  }
+  // any request (a photo, a long comment, a profile) over its size limit
   if (error.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'That upload is too large — please choose a smaller photo.' })
+    return res.status(413).json({ error: 'That request is too large. If it includes a photo, please choose a smaller one.' })
+  }
+  // other client errors the body parser flags (e.g. an unsupported charset)
+  if (error.expose && error.status >= 400 && error.status < 500) {
+    return res.status(error.status).json({ error: error.message })
   }
   console.error(error)
   res.status(500).json({ error: 'Something went wrong on the server.' })

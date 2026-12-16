@@ -5,6 +5,8 @@ import { checkResetToken, resetPassword } from '../data/api'
 const MIN_PASSWORD = 8
 
 // Where the link in a password-reset email lands: #/reset-password?token=…
+// The route (routes/ResetPasswordRoute.jsx) reads the token from the address,
+// clears it from the address bar and passes it in.
 // onDone(user): the new password is set and this browser is signed in.
 // onRequestNew(): open the sign-in window at "Forgot your password?".
 function ResetPasswordPage({ token, onDone, onRequestNew }) {
@@ -15,14 +17,6 @@ function ResetPasswordPage({ token, onDone, onRequestNew }) {
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const field = useRef(null)
-
-  // Take the token out of the address bar (and so out of the browser's
-  // history) as soon as it's read; this page keeps it in memory.
-  useEffect(() => {
-    if (window.location.hash.includes('token=')) {
-      window.history.replaceState(null, '', '#/reset-password')
-    }
-  }, [])
 
   useEffect(() => {
     if (!token) return

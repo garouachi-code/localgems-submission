@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import SectionLink from '../routes/SectionLink'
 import Avatar from './Avatar'
 import SpotCard from './SpotCard'
 import StateMessage from './StateMessage'
@@ -426,12 +427,12 @@ function AccountPage({ user, isAuthReady, spots, spotsStatus, onSignIn, onUserCh
 
   return (
     <main className="account">
-      <a href="#discover" className="back-link">
+      <SectionLink section="discover" className="back-link">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
           <path d="M14.5 5.5 8 12l6.5 6.5" />
         </svg>
         Back to the gems
-      </a>
+      </SectionLink>
 
       <header className="account-hero">
         <Avatar person={user} size={128} className="avatar-xl" />
@@ -487,7 +488,7 @@ function AccountPage({ user, isAuthReady, spots, spotsStatus, onSignIn, onUserCh
           emptyIcon="seal"
           emptyTitle="Nothing saved yet"
           emptyText="Tap the ♡ on any gem to keep it here."
-          emptyAction={<a href="#collection" className="btn-secondary">Browse the gems</a>}
+          emptyAction={<SectionLink section="collection" className="btn-secondary">Browse the gems</SectionLink>}
           cardHandlers={cardHandlers}
         />
       </Panel>

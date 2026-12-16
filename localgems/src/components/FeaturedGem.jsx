@@ -1,4 +1,5 @@
 import Wordmark from './Wordmark'
+import SectionLink from '../routes/SectionLink'
 import GemImage from './GemImage'
 import { sizedImage } from '../data/images'
 
@@ -23,7 +24,7 @@ function FeaturedGem({ spot, isLoading = false, onOpenDetail }) {
           Courtyard cafés, unmarked bathhouses and rooftop terraces, shared by the
           people who actually go there.
         </p>
-        <a href="#collection" className="btn-primary">Explore the gems</a>
+        <SectionLink section="collection" className="btn-primary">Explore the gems</SectionLink>
       </div>
 
       <figure className="hero-visual">

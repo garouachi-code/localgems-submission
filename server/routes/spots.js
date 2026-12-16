@@ -3,17 +3,25 @@ import { ObjectId, Binary } from 'mongodb'
 import { spotsCollection, usersCollection, ratingsCollection, commentsCollection, imagesCollection } from '../db.js'
 import { requireAuth, asyncRoute, isAdmin } from '../auth.js'
 import { removeSpots, removePhotos, imageIdFromUrl } from '../removal.js'
-import { parsePhoto, parseLocation, toLatLng } from '../validation.js'
+import { parsePhoto, parseLocation, toLatLng, VIBES, SPOT_FIELD_MAX, MENU_MAX } from '../validation.js'
+import { publicAuthor, authorsByIds, findSpotOr404 } from '../utils.js'
 
 export const router = Router()
+
+// Who may edit or remove a gem: the person who shared it, or a moderator
+// (who can also fix or remove the original seeded gems, which have no owner).
+function canManage(spot, user) {
+  return Boolean(user && (spot.createdBy?.equals(user._id) || isAdmin(user)))
+}
 
 // Shape a spot for the browser, from the point of view of whoever is asking:
 // - author: who shared it (null for the original seeded spots)
 // - rating / ratingCount: the average of everyone's ratings (null when nobody has rated)
 // - myRating: the stars this viewer gave it (null if they haven't)
 // - isFavourite: whether *this* viewer saved it (favourites are per user)
-// - canDelete: only the person who shared a gem may remove it
-// - canEdit: the person who shared it, or a moderator (who can also fix the original gems)
+// - canEdit / canDelete: see canManage
+// - isMine: this viewer shared it (cards only offer the quick ✕ to the owner;
+//   moderators remove other people's gems from the gem page)
 function toClientSpot(doc, viewer, { authors, ratings, commentCounts, photoCounts }) {
   // isFavourite and rating are old fields some seeded documents may still carry
   const { _id, createdBy, location, isFavourite: _oldFavourite, rating: _oldRating, ...rest } = doc
@@ -25,28 +33,17 @@ function toClientSpot(doc, viewer, { authors, ratings, commentCounts, photoCount
     id,
     ...rest,
     location: toLatLng(location), // { lat, lng }, or null when it isn't on the map
-    author: author
-      ? { id: author._id.toString(), username: author.username, displayName: author.displayName, avatar: author.avatar ?? null }
-      : null,
+    author: publicAuthor(author),
     rating: score ? Math.round(score.average * 10) / 10 : null,
     ratingCount: score?.count ?? 0,
     myRating: score?.mine ?? null,
     commentCount: commentCounts.get(id) ?? 0,
     photoCount: photoCounts.get(id) ?? 0, // uploaded photos (the original gems' outside covers aren't counted)
     isFavourite: Boolean(viewer?.favourites?.some((favId) => favId.toString() === id)),
-    canDelete: Boolean(viewer && createdBy && createdBy.equals(viewer._id)),
-    canEdit: Boolean(viewer && ((createdBy && createdBy.equals(viewer._id)) || isAdmin(viewer))),
+    canDelete: canManage(doc, viewer),
+    canEdit: canManage(doc, viewer),
+    isMine: Boolean(createdBy && viewer && createdBy.toString() === viewer._id.toString()),
   }
-}
-
-// Look up the authors of a batch of spots in one query.
-async function authorsFor(docs) {
-  const ids = [...new Set(docs.filter((d) => d.createdBy).map((d) => d.createdBy.toString()))]
-  if (ids.length === 0) return new Map()
-  const authors = await usersCollection
-    .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { username: 1, displayName: 1, avatar: 1 } })
-    .toArray()
-  return new Map(authors.map((a) => [a._id.toString(), a]))
 }
 
 // Average, count and the viewer's own stars for a batch of spots, in one query.
@@ -88,18 +85,9 @@ async function commentCountsFor(docs) {
 
 export async function shapeSpots(docs, viewer) {
   const [authors, ratings, commentCounts, photoCounts] = await Promise.all([
-    authorsFor(docs), ratingsFor(docs, viewer), commentCountsFor(docs), photoCountsFor(docs),
+    authorsByIds(docs.map((d) => d.createdBy)), ratingsFor(docs, viewer), commentCountsFor(docs), photoCountsFor(docs),
   ])
   return docs.map((doc) => toClientSpot(doc, viewer, { authors, ratings, commentCounts, photoCounts }))
-}
-
-// 404 instead of a crash when the id in the URL isn't a valid ObjectId.
-function parseId(req, res) {
-  if (!ObjectId.isValid(req.params.id)) {
-    res.status(404).json({ error: 'spot not found' })
-    return null
-  }
-  return new ObjectId(req.params.id)
 }
 
 // Whole stars only: 1, 2, 3, 4 or 5.
@@ -108,40 +96,84 @@ function parseStars(value) {
   return Number.isInteger(stars) && stars >= 1 && stars <= 5 ? stars : null
 }
 
+
 // GET /api/spots — list every spot (open to everyone)
 router.get('/', asyncRoute(async (req, res) => {
   const docs = await spotsCollection.find().toArray()
   res.json(await shapeSpots(docs, req.user))
 }))
 
-// The longest each written field may be.
-const FIELD_MAX = { name: 80, neighbourhood: 60, emoji: 16, description: 600, address: 160, notes: 500, hours: 120, vibe: 30 }
-const MENU_MAX = { items: 30, item: 100 }
+// GET /api/spots/near?lat=…&lng=…&km=5 — gems closest to a point, nearest
+// first, each with its distance. Uses the 2dsphere index on `location` ($geoNear
+// must be the first stage and needs that index). Gems without a pin are left out.
+router.get('/near', asyncRoute(async (req, res) => {
+  const lat = Number(req.query.lat)
+  const lng = Number(req.query.lng)
+  const km = Math.min(Math.max(Number(req.query.km) || 5, 0.1), 50)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return res.status(400).json({ error: 'lat and lng must be valid coordinates.' })
+  }
+  const docs = await spotsCollection.aggregate([
+    {
+      $geoNear: {
+        near: { type: 'Point', coordinates: [lng, lat] }, // GeoJSON order: longitude first
+        distanceField: 'distanceMeters',
+        maxDistance: km * 1000,
+        spherical: true,
+      },
+    },
+    { $limit: 20 },
+  ]).toArray()
+  const shaped = await shapeSpots(docs, req.user)
+  res.json(shaped.map((spot, i) => ({ ...spot, distanceMeters: Math.round(docs[i].distanceMeters) })))
+}))
+
+// GET /api/spots/:id — one gem, in the same shape as an item of the list
+// (open to everyone). 404 when the id is malformed or the gem is gone.
+router.get('/:id', asyncRoute(async (req, res) => {
+  const spot = await findSpotOr404(req, res)
+  if (!spot) return
+  const [shaped] = await shapeSpots([spot], req.user)
+  res.json(shaped)
+}))
+
+// A gem's written fields. Lengths and vibes come from validation.js, which the
+// database validator (schemas.js) uses too.
+const TEXT_FIELDS = ['name', 'neighbourhood', 'vibe', 'emoji', 'description', 'address', 'notes', 'hours']
+const REQUIRED_FIELDS = ['name', 'neighbourhood', 'description']
+const FALLBACK = { vibe: 'chill', emoji: '📍' } // what an empty vibe or emoji becomes
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 
-// Reads a gem's written fields from a request, for adding and for editing,
-// so both follow the same rules. Returns { fields } or { error }.
-function readSpotFields(body) {
-  const fields = {
-    name: text(body?.name),
-    neighbourhood: text(body?.neighbourhood),
-    vibe: text(body?.vibe) || 'chill',
-    emoji: text(body?.emoji) || '📍',
-    description: text(body?.description),
-    address: text(body?.address),
-    notes: text(body?.notes),
-    hours: text(body?.hours),
-    menu: Array.isArray(body?.menu) ? body.menu.map(text).filter(Boolean) : [],
+// Reads a gem's written fields from a request body, so adding and editing
+// follow the same rules. Returns { fields } or { error }.
+// - Adding: every field is read; the ones left out get their default.
+// - Editing (partial): only the fields present in the body are read, checked
+//   and returned, so PATCH { "hours": "9–17" } changes the hours and keeps
+//   everything else as it was.
+function readSpotFields(body, { partial = false } = {}) {
+  const source = body && typeof body === 'object' ? body : {}
+  const sent = (field) => !partial || Object.hasOwn(source, field)
+
+  const fields = {}
+  for (const field of TEXT_FIELDS) {
+    if (sent(field)) fields[field] = text(source[field]) || FALLBACK[field] || ''
+  }
+  if (sent('menu')) {
+    fields.menu = Array.isArray(source.menu) ? source.menu.map(text).filter(Boolean) : []
   }
 
-  if (!fields.name || !fields.neighbourhood || !fields.description) {
-    return { error: 'Please fill in name, neighbourhood and description.' }
+  const empty = REQUIRED_FIELDS.filter((field) => field in fields && !fields[field])
+  if (empty.length > 0) {
+    return { error: partial ? `The ${empty[0]} can’t be empty.` : 'Please fill in name, neighbourhood and description.' }
   }
-  for (const [field, max] of Object.entries(FIELD_MAX)) {
-    if (fields[field].length > max) return { error: `The ${field} can be up to ${max} characters.` }
+  if ('vibe' in fields && !VIBES.includes(fields.vibe)) {
+    return { error: `The vibe must be one of: ${VIBES.join(', ')}.` }
   }
-  if (fields.menu.length > MENU_MAX.items || fields.menu.some((item) => item.length > MENU_MAX.item)) {
+  for (const [field, max] of Object.entries(SPOT_FIELD_MAX)) {
+    if (fields[field]?.length > max) return { error: `The ${field} can be up to ${max} characters.` }
+  }
+  if (fields.menu && (fields.menu.length > MENU_MAX.items || fields.menu.some((item) => item.length > MENU_MAX.item))) {
     return { error: `The menu can have up to ${MENU_MAX.items} lines of ${MENU_MAX.item} characters.` }
   }
   return { fields }
@@ -215,51 +247,57 @@ router.post('/', requireAuth, asyncRoute(async (req, res) => {
 }))
 
 // PATCH /api/spots/:id — change a gem (the person who shared it, or a moderator).
-// Takes the same written fields as adding one, plus:
+// A true partial update: only the fields in the body are checked and changed;
+// anything left out keeps its value. Takes the written fields of adding one, plus:
 //   location: { lat, lng } to move the pin, or null to take it off the map
 //   photo: a new photo (data URL) to replace the old one
 //   removePhoto: true to show the emoji instead
 // Ratings, comments and favourites stay as they are.
 router.patch('/:id', requireAuth, asyncRoute(async (req, res) => {
-  const spotId = parseId(req, res)
-  if (!spotId) return
-
-  const spot = await spotsCollection.findOne({ _id: spotId })
-  if (!spot) return res.status(404).json({ error: 'spot not found' })
-  const isOwner = spot.createdBy?.equals(req.user._id)
-  if (!isOwner && !isAdmin(req.user)) {
-    return res.status(403).json({ error: 'Only the person who shared this gem can edit it.' })
+  const spot = await findSpotOr404(req, res)
+  if (!spot) return
+  if (!canManage(spot, req.user)) {
+    return res.status(403).json({ error: 'Only the person who shared this gem, or a moderator, can edit it.' })
   }
 
-  const { fields, error } = readSpotFields(req.body)
+  const body = req.body ?? {}
+  const { fields, error } = readSpotFields(body, { partial: true })
   if (error) return res.status(400).json({ error })
 
-  const place = parseLocation(req.body.location)
-  if (place.error) return res.status(400).json({ error: place.error })
-
-  const upload = req.body.photo ? parsePhoto(req.body.photo) : null
-  if (upload?.error) return res.status(400).json({ error: upload.error })
-
-  const set = { ...fields, editedAt: new Date() }
+  const set = { ...fields }
   const unset = {}
-  if (place.location) set.location = place.location
-  else unset.location = ''
+  if (Object.hasOwn(body, 'location')) {
+    const place = parseLocation(body.location)
+    if (place.error) return res.status(400).json({ error: place.error })
+    if (place.location) set.location = place.location
+    else unset.location = ''
+  }
+
+  const upload = body.photo ? parsePhoto(body.photo) : null
+  if (upload?.error) return res.status(400).json({ error: upload.error })
+  const removingPhoto = !upload && body.removePhoto === true
+
+  // nothing to change: answer with the gem as it is, without marking it edited
+  if (Object.keys(set).length === 0 && Object.keys(unset).length === 0 && !upload && !removingPhoto) {
+    const [shaped] = await shapeSpots([spot], req.user)
+    return res.json(shaped)
+  }
+  set.editedAt = new Date()
 
   // a new cover or none: the old cover goes, if it was the owner's own upload.
   // A visitor's photo that had been chosen as the cover stays in the gallery.
-  const replacingPhoto = Boolean(upload) || req.body.removePhoto === true
-  const oldCoverId = replacingPhoto ? imageIdFromUrl(spot.imageUrl) : null
+  const oldCoverId = upload || removingPhoto ? imageIdFromUrl(spot.imageUrl) : null
   let newImageUrl = null
   if (upload) {
-    newImageUrl = await storePhoto(spotId, upload, req.user._id)
+    newImageUrl = await storePhoto(spot._id, upload, req.user._id)
     set.imageUrl = newImageUrl
-  } else if (req.body.removePhoto === true) {
+  } else if (removingPhoto) {
     set.imageUrl = ''
   }
 
   try {
     await spotsCollection.updateOne(
-      { _id: spotId },
+      { _id: spot._id },
       { $set: set, ...(Object.keys(unset).length > 0 && { $unset: unset }) },
     )
   } catch (error) {
@@ -274,27 +312,24 @@ router.patch('/:id', requireAuth, asyncRoute(async (req, res) => {
     }
   }
 
-  const updated = await spotsCollection.findOne({ _id: spotId })
+  const updated = await spotsCollection.findOne({ _id: spot._id })
   const [shaped] = await shapeSpots([updated], req.user)
   res.json(shaped)
 }))
 
 // PUT /api/spots/:id/rating — give or change your rating ({ stars: 1–5 })
 router.put('/:id/rating', requireAuth, asyncRoute(async (req, res) => {
-  const spotId = parseId(req, res)
-  if (!spotId) return
+  const spot = await findSpotOr404(req, res)
+  if (!spot) return
 
   const stars = parseStars(req.body?.stars)
   if (stars === null) {
     return res.status(400).json({ error: 'Choose between 1 and 5 stars.' })
   }
 
-  const spot = await spotsCollection.findOne({ _id: spotId })
-  if (!spot) return res.status(404).json({ error: 'spot not found' })
-
   const now = new Date()
   await ratingsCollection.updateOne(
-    { spotId, userId: req.user._id },
+    { spotId: spot._id, userId: req.user._id },
     { $set: { stars, updatedAt: now }, $setOnInsert: { createdAt: now } },
     { upsert: true },
   )
@@ -305,29 +340,23 @@ router.put('/:id/rating', requireAuth, asyncRoute(async (req, res) => {
 
 // DELETE /api/spots/:id/rating — take your rating back
 router.delete('/:id/rating', requireAuth, asyncRoute(async (req, res) => {
-  const spotId = parseId(req, res)
-  if (!spotId) return
+  const spot = await findSpotOr404(req, res)
+  if (!spot) return
 
-  const spot = await spotsCollection.findOne({ _id: spotId })
-  if (!spot) return res.status(404).json({ error: 'spot not found' })
-
-  await ratingsCollection.deleteOne({ spotId, userId: req.user._id })
+  await ratingsCollection.deleteOne({ spotId: spot._id, userId: req.user._id })
   const [shaped] = await shapeSpots([spot], req.user)
   res.json(shaped)
 }))
 
 // PATCH /api/spots/:id/favourite — toggle this spot in the signed-in user's favourites
 router.patch('/:id/favourite', requireAuth, asyncRoute(async (req, res) => {
-  const spotId = parseId(req, res)
-  if (!spotId) return
+  const spot = await findSpotOr404(req, res)
+  if (!spot) return
 
-  const spot = await spotsCollection.findOne({ _id: spotId })
-  if (!spot) return res.status(404).json({ error: 'spot not found' })
-
-  const alreadySaved = req.user.favourites?.some((favId) => favId.equals(spotId))
+  const alreadySaved = req.user.favourites?.some((favId) => favId.equals(spot._id))
   const updatedUser = await usersCollection.findOneAndUpdate(
     { _id: req.user._id },
-    alreadySaved ? { $pull: { favourites: spotId } } : { $addToSet: { favourites: spotId } },
+    alreadySaved ? { $pull: { favourites: spot._id } } : { $addToSet: { favourites: spot._id } },
     { returnDocument: 'after' },
   )
 
@@ -335,17 +364,16 @@ router.patch('/:id/favourite', requireAuth, asyncRoute(async (req, res) => {
   res.json(shaped)
 }))
 
-// DELETE /api/spots/:id — remove a spot (only the person who shared it)
+// DELETE /api/spots/:id — remove a gem: the person who shared it, or a
+// moderator. Its ratings, comments, photos, likes, reports and places in
+// favourites go with it: the same cascade the moderation queue uses (removal.js).
 router.delete('/:id', requireAuth, asyncRoute(async (req, res) => {
-  const spotId = parseId(req, res)
-  if (!spotId) return
-
-  const spot = await spotsCollection.findOne({ _id: spotId })
-  if (!spot) return res.status(404).json({ error: 'spot not found' })
-  if (!spot.createdBy?.equals(req.user._id)) {
-    return res.status(403).json({ error: 'Only the person who shared this gem can remove it.' })
+  const spot = await findSpotOr404(req, res, { createdBy: 1 })
+  if (!spot) return
+  if (!canManage(spot, req.user)) {
+    return res.status(403).json({ error: 'Only the person who shared this gem, or a moderator, can remove it.' })
   }
 
-  await removeSpots([spotId])
+  await removeSpots([spot._id])
   res.status(204).end()
 }))

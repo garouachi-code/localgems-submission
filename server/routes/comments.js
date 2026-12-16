@@ -1,15 +1,17 @@
 import { Router } from 'express'
-import { ObjectId } from 'mongodb'
-import { spotsCollection, usersCollection, commentsCollection } from '../db.js'
-import { requireAuth, asyncRoute } from '../auth.js'
+import { spotsCollection, commentsCollection } from '../db.js'
+import { requireAuth, asyncRoute, isAdmin } from '../auth.js'
 import { removeComments } from '../removal.js'
+import { COMMENT_MAX } from '../validation.js'
+import { toObjectId, publicAuthor, authorsByIds, findSpotOr404 } from '../utils.js'
 
 export const router = Router()
 
-export const COMMENT_MAX = 500
-
-function toObjectId(value) {
-  return typeof value === 'string' && ObjectId.isValid(value) ? new ObjectId(value) : null
+// Who may delete a comment: whoever wrote it, the person who shared the gem
+// it is on, or a moderator.
+function canDeleteComment(comment, spot, user) {
+  if (!user) return false
+  return comment.userId.equals(user._id) || Boolean(spot?.createdBy?.equals(user._id)) || isAdmin(user)
 }
 
 // Shape a comment for the browser, from the viewer's point of view.
@@ -22,38 +24,26 @@ function toClientComment(doc, viewer, authors, spot) {
     parentId: doc.parentId ? doc.parentId.toString() : null,
     text: doc.text,
     createdAt: doc.createdAt,
-    author: author
-      ? { id: author._id.toString(), username: author.username, displayName: author.displayName, avatar: author.avatar ?? null }
-      : null,
+    author: publicAuthor(author),
     likeCount: likes.length,
     likedByMe: Boolean(viewerId && likes.some((id) => id.equals(viewerId))),
     isOwn: Boolean(viewerId && doc.userId.equals(viewerId)),
     // only the person who wrote a comment can change its words
     canEdit: Boolean(viewerId && doc.userId.equals(viewerId)),
     editedAt: doc.editedAt ?? null,
-    // your own comments, plus any comment on a gem you shared
-    canDelete: Boolean(viewerId && (doc.userId.equals(viewerId) || spot?.createdBy?.equals(viewerId))),
+    canDelete: canDeleteComment(doc, spot, viewer),
   }
-}
-
-async function authorsFor(docs) {
-  const ids = [...new Set(docs.map((d) => d.userId.toString()))].map((id) => new ObjectId(id))
-  if (ids.length === 0) return new Map()
-  const users = await usersCollection
-    .find({ _id: { $in: ids } }, { projection: { username: 1, displayName: 1, avatar: 1 } })
-    .toArray()
-  return new Map(users.map((u) => [u._id.toString(), u]))
 }
 
 // GET /api/spots/:id/comments — everyone can read. Newest conversations first;
 // replies under each, oldest first, like a social feed.
 router.get('/spots/:id/comments', asyncRoute(async (req, res) => {
-  const spotId = toObjectId(req.params.id)
-  const spot = spotId && await spotsCollection.findOne({ _id: spotId }, { projection: { createdBy: 1 } })
-  if (!spot) return res.status(404).json({ error: 'spot not found' })
+  const spot = await findSpotOr404(req, res, { createdBy: 1 })
+  if (!spot) return
+  const spotId = spot._id
 
   const docs = await commentsCollection.find({ spotId }).sort({ createdAt: 1 }).toArray()
-  const authors = await authorsFor(docs)
+  const authors = await authorsByIds(docs.map((d) => d.userId))
   const shaped = docs.map((doc) => toClientComment(doc, req.user, authors, spot))
 
   const repliesByParent = new Map()
@@ -72,9 +62,9 @@ router.get('/spots/:id/comments', asyncRoute(async (req, res) => {
 
 // POST /api/spots/:id/comments — { text, parentId? } (signed-in users)
 router.post('/spots/:id/comments', requireAuth, asyncRoute(async (req, res) => {
-  const spotId = toObjectId(req.params.id)
-  const spot = spotId && await spotsCollection.findOne({ _id: spotId }, { projection: { createdBy: 1 } })
-  if (!spot) return res.status(404).json({ error: 'spot not found' })
+  const spot = await findSpotOr404(req, res, { createdBy: 1 })
+  if (!spot) return
+  const spotId = spot._id
 
   const text = String(req.body?.text ?? '').trim()
   if (!text) return res.status(400).json({ error: 'Write something first.' })
@@ -143,17 +133,16 @@ router.post('/comments/:id/like', requireAuth, asyncRoute(async (req, res) => {
   res.json({ likeCount: updated.likes.length, likedByMe: !liked })
 }))
 
-// DELETE /api/comments/:id — the comment's author, or the gem's sharer.
-// Deleting a comment also deletes its replies.
+// DELETE /api/comments/:id — the comment's author, the gem's sharer, or a
+// moderator. Deleting a comment also deletes its replies and any reports about
+// them: the same cascade the moderation queue uses (removal.js).
 router.delete('/comments/:id', requireAuth, asyncRoute(async (req, res) => {
   const commentId = toObjectId(req.params.id)
   const comment = commentId && await commentsCollection.findOne({ _id: commentId })
   if (!comment) return res.status(404).json({ error: 'That comment no longer exists.' })
 
   const spot = await spotsCollection.findOne({ _id: comment.spotId }, { projection: { createdBy: 1 } })
-  const isAuthor = comment.userId.equals(req.user._id)
-  const isGemOwner = spot?.createdBy?.equals(req.user._id)
-  if (!isAuthor && !isGemOwner) {
+  if (!canDeleteComment(comment, spot, req.user)) {
     return res.status(403).json({ error: 'You can only delete your own comments.' })
   }
 

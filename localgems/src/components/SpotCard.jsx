@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import StarRating from './StarRating'
 import Avatar from './Avatar'
 import GemImage from './GemImage'
 import { sizedImage } from '../data/images'
-import { gemHref } from '../hooks/useRoute'
+import { gemPath } from '../routes/paths'
 import { formatDistance } from '../data/geo'
 
 // onOpenDetail is accepted for compatibility; the card is a plain link to the gem's page.
@@ -27,7 +28,7 @@ function SpotCard({ spot, isFavourite, onToggleFavourite, onRemoveSpot }) {
         </div>
       ) : (
         <>
-          <a className="gem-card-open" href={gemHref(spot.id)}>
+          <Link className="gem-card-open" to={gemPath(spot.id)}>
             <div className="gem-card-media">
               <GemImage
                 src={spot.imageUrl ? sizedImage(spot.imageUrl, 800, 600) : null}
@@ -61,7 +62,7 @@ function SpotCard({ spot, isFavourite, onToggleFavourite, onRemoveSpot }) {
                 </p>
               )}
             </div>
-          </a>
+          </Link>
 
           <button
             type="button"
@@ -72,7 +73,7 @@ function SpotCard({ spot, isFavourite, onToggleFavourite, onRemoveSpot }) {
           >
             {isFavourite ? '♥' : '♡'}
           </button>
-          {spot.canDelete && (
+          {spot.isMine && (
             <button
               type="button"
               className="remove-btn"

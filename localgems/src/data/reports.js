@@ -1,5 +1,5 @@
-// Why someone can report a gem or a comment. The server accepts the same
-// values (server/routes/reports.js, REPORT_REASONS); keep the two in step.
+// Why someone can report a gem, a comment or a photo. The server accepts the same
+// values (server/validation.js, REPORT_REASONS); keep the two in step.
 export const REPORT_REASONS = {
   spot: [
     { value: 'closed', label: 'It’s closed or has moved' },

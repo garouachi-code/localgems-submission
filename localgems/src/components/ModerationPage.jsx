@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import SectionLink from '../routes/SectionLink'
 import Avatar from './Avatar'
 import StateMessage from './StateMessage'
 import { fetchReports, resolveReport } from '../data/api'
 import { reasonLabel } from '../data/reports'
-import { gemHref, profileHref } from '../hooks/useRoute'
+import { gemPath, profilePath } from '../routes/paths'
 import { timeAgo, fullDate } from '../data/time'
 
 function personName(person) {
@@ -46,8 +48,8 @@ function ReportItem({ item, onResolve }) {
             <div>
               {item.photo.caption && <blockquote className="report-quote">{item.photo.caption}</blockquote>}
               <p className="report-context">
-                {item.author ? <>Added by <a className="person-link" href={profileHref(item.author.username)}><strong>{personName(item.author)}</strong> <span>@{item.author.username}</span></a></> : 'Added by a former member'}
-                {' '}to <a href={gemHref(item.spot.id)}>{item.spot.emoji} {item.spot.name}</a>
+                {item.author ? <>Added by <Link className="person-link" to={profilePath(item.author.username)}><strong>{personName(item.author)}</strong> <span>@{item.author.username}</span></Link></> : 'Added by a former member'}
+                {' '}to <Link to={gemPath(item.spot.id)}>{item.spot.emoji} {item.spot.name}</Link>
               </p>
             </div>
           </div>
@@ -55,21 +57,21 @@ function ReportItem({ item, onResolve }) {
           <>
             <blockquote className="report-quote">{item.comment.text}</blockquote>
             <p className="report-context">
-              {item.author ? <>By <a className="person-link" href={profileHref(item.author.username)}><strong>{personName(item.author)}</strong> <span>@{item.author.username}</span></a></> : 'By a former member'}
-              {' '}on <a href={gemHref(item.spot.id)}>{item.spot.emoji} {item.spot.name}</a>
+              {item.author ? <>By <Link className="person-link" to={profilePath(item.author.username)}><strong>{personName(item.author)}</strong> <span>@{item.author.username}</span></Link></> : 'By a former member'}
+              {' '}on <Link to={gemPath(item.spot.id)}>{item.spot.emoji} {item.spot.name}</Link>
             </p>
           </>
         ) : (
           <>
-            <a className="report-gem-name" href={gemHref(item.spot.id)}>
+            <Link className="report-gem-name" to={gemPath(item.spot.id)}>
               <span aria-hidden="true">{item.spot.emoji}</span> {item.spot.name}
-            </a>
+            </Link>
             <p className="report-gem-desc">{item.spot.description}</p>
             <p className="report-context">
               {item.spot.neighbourhood}
               {' · '}
               {item.author
-                ? <>Shared by <a className="person-link" href={profileHref(item.author.username)}><strong>{personName(item.author)}</strong> <span>@{item.author.username}</span></a></>
+                ? <>Shared by <Link className="person-link" to={profilePath(item.author.username)}><strong>{personName(item.author)}</strong> <span>@{item.author.username}</span></Link></>
                 : 'One of the original gems'}
             </p>
           </>
@@ -194,7 +196,7 @@ function ModerationPage({ user, isAuthReady, onSignIn, run, notify, onContentRem
         <StateMessage
           icon="door"
           title="This room is for moderators"
-          actions={<a href="#collection" className="btn-primary">Back to the gems</a>}
+          actions={<SectionLink section="collection" className="btn-primary">Back to the gems</SectionLink>}
         >
           Your account can’t review reports. Spotted something wrong? Use “Report” on the gem or comment.
         </StateMessage>
@@ -204,7 +206,7 @@ function ModerationPage({ user, isAuthReady, onSignIn, run, notify, onContentRem
 
   return (
     <main className="account moderation">
-      <a href="#collection" className="back-link">All gems</a>
+      <SectionLink section="collection" className="back-link">All gems</SectionLink>
 
       <header className="moderation-head">
         <span className="eyebrow">Moderation</span>

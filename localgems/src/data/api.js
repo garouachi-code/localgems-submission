@@ -109,7 +109,7 @@ export function deleteComment(commentId) {
 
 // ---- reports and moderation
 
-// targetType: 'spot' | 'comment'. Answers { alreadyReported }.
+// targetType: 'spot' | 'comment' | 'photo'. Answers { alreadyReported }.
 export function reportContent(targetType, targetId, reason, details) {
   return send('/api/reports', 'POST', { targetType, targetId, reason, details })
 }

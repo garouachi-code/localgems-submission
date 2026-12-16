@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import SectionLink from '../routes/SectionLink'
 import Avatar from './Avatar'
 import SpotCard from './SpotCard'
 import StateMessage from './StateMessage'
 import { AccountSkeleton, SpotCardSkeleton } from './Skeletons'
 import { fetchProfile } from '../data/api'
-import { gemHref } from '../hooks/useRoute'
+import { gemPath } from '../routes/paths'
 import { timeAgo, fullDate } from '../data/time'
 
 function memberSince(date) {
@@ -13,12 +15,12 @@ function memberSince(date) {
 
 function BackLink() {
   return (
-    <a href="#collection" className="back-link">
+    <SectionLink section="collection" className="back-link">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <path d="M14.5 5.5 8 12l6.5 6.5" />
       </svg>
       All gems
-    </a>
+    </SectionLink>
   )
 }
 
@@ -55,7 +57,7 @@ function ProfilePage({ username, currentUser, spots, spotsStatus, cardHandlers }
           <StateMessage
             icon="door"
             title={`No one goes by @${username}`}
-            actions={<a href="#collection" className="btn-primary">Browse the gems</a>}
+            actions={<SectionLink section="collection" className="btn-primary">Browse the gems</SectionLink>}
           >
             They may have changed their username or closed their account, or the link is mistyped.
           </StateMessage>
@@ -104,7 +106,7 @@ function ProfilePage({ username, currentUser, spots, spotsStatus, cardHandlers }
           {profile.bio && <p className="account-bio">{profile.bio}</p>}
           {isMe && (
             <p className="profile-own">
-              This is how others see you. <a href="#/account">Edit your profile</a>
+              This is how others see you. <Link to="/account">Edit your profile</Link>
             </p>
           )}
         </div>
@@ -163,9 +165,9 @@ function ProfilePage({ username, currentUser, spots, spotsStatus, cardHandlers }
                 <blockquote>{comment.text}</blockquote>
                 <p className="profile-comment-meta">
                   {comment.isReply ? 'Replied on ' : 'On '}
-                  <a href={gemHref(comment.spot.id)}>
+                  <Link to={gemPath(comment.spot.id)}>
                     <span aria-hidden="true">{comment.spot.emoji}</span> {comment.spot.name}
-                  </a>
+                  </Link>
                   <span aria-hidden="true"> · </span>
                   <time dateTime={comment.createdAt} title={fullDate(comment.createdAt)}>{timeAgo(comment.createdAt)}</time>
                   {comment.editedAt && <span className="comment-edited">edited</span>}

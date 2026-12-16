@@ -1,5 +1,7 @@
+import { Link, NavLink } from 'react-router'
 import Wordmark from './Wordmark'
 import UserMenu from './UserMenu'
+import SectionLink from '../routes/SectionLink'
 
 function Navbar({ user, isAuthReady, onSignIn, onSignOut, onAddGemClick, theme, onToggleTheme }) {
   const nextLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to night mode'
@@ -7,24 +9,26 @@ function Navbar({ user, isAuthReady, onSignIn, onSignOut, onAddGemClick, theme, 
   return (
     <header className="site-header">
       <nav className="nav-links" aria-label="Sections">
-        <a href="#discover">Discover</a>
-        <a href="#collection">The Gems</a>
-        <a href="#vibes">Vibes</a>
-        <a href="#/feed">Feed</a>
+        {/* sections of the home page: go home, then scroll to the section */}
+        <SectionLink section="discover">Discover</SectionLink>
+        <SectionLink section="collection">The Gems</SectionLink>
+        <SectionLink section="vibes">Vibes</SectionLink>
+        {/* a real route: NavLink marks it .active while the feed is open */}
+        <NavLink to="/feed">Feed</NavLink>
       </nav>
 
-      <a href="#top" className="brand" aria-label="LocalGems, back to top">
+      <Link to="/" className="brand" aria-label="LocalGems, back to the home page">
         <Wordmark size="header" />
-      </a>
+      </Link>
 
       <div className="nav-actions">
         {/* the section links hide on small screens; the feed keeps a way in */}
-        <a href="#/feed" className="theme-btn nav-feed-btn" aria-label="The feed" title="The feed">
+        <NavLink to="/feed" className="theme-btn nav-feed-btn" aria-label="The feed" title="The feed">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
             <rect x="4" y="3.5" width="16" height="17" rx="1.5" />
             <path d="M4 15.5h16M7.5 18h5" />
           </svg>
-        </a>
+        </NavLink>
         <button
           type="button"
           className="theme-btn"

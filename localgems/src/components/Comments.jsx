@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import Avatar from './Avatar'
 import StateMessage from './StateMessage'
 import { CommentsSkeleton } from './Skeletons'
 import { fetchComments, postComment, toggleCommentLike, deleteComment, editComment } from '../data/api'
 import { timeAgo, fullDate } from '../data/time'
-import { profileHref } from '../hooks/useRoute'
+import { profilePath } from '../routes/paths'
 
 const MAX = 500
 
@@ -94,10 +95,10 @@ function CommentItem({ comment, isReply, user, onLike, onReply, onDelete, onRepo
       <div className="comment-body">
         <div className="comment-head">
           {comment.author ? (
-            <a className="person-link comment-person" href={profileHref(comment.author.username)}>
+            <Link className="person-link comment-person" to={profilePath(comment.author.username)}>
               <strong>{name}</strong>
               <span className="comment-handle">@{comment.author.username}</span>
-            </a>
+            </Link>
           ) : (
             <strong>{name}</strong>
           )}
