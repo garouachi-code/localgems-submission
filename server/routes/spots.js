@@ -83,6 +83,7 @@ async function commentCountsFor(docs) {
   return new Map(rows.map((row) => [row._id.toString(), row.count]))
 }
 
+// Turns database gems into what the browser gets (authors, ratings, counts…).
 export async function shapeSpots(docs, viewer) {
   const [authors, ratings, commentCounts, photoCounts] = await Promise.all([
     authorsByIds(docs.map((d) => d.createdBy)), ratingsFor(docs, viewer), commentCountsFor(docs), photoCountsFor(docs),
@@ -143,6 +144,7 @@ const TEXT_FIELDS = ['name', 'neighbourhood', 'vibe', 'emoji', 'description', 'a
 const REQUIRED_FIELDS = ['name', 'neighbourhood', 'description']
 const FALLBACK = { vibe: 'chill', emoji: '📍' } // what an empty vibe or emoji becomes
 
+// Trimmed text, or "" when the value isn't a string.
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 
 // Reads a gem's written fields from a request body, so adding and editing

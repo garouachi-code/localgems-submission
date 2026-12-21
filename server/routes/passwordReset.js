@@ -15,6 +15,7 @@ const LINK_MINUTES = 60
 // someone else's site.
 const APP_URL = (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '')
 
+// Hashes a reset token with SHA-256, so the real token is never stored.
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex')
 
 // A link that is real, unused and not expired → its record; otherwise null.
@@ -23,8 +24,10 @@ async function findValidReset(token) {
   return passwordResetsCollection.findOne({ tokenHash: hashToken(token), expiresAt: { $gt: new Date() } })
 }
 
+// Makes text safe to put inside the HTML email.
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
+// Builds the password-reset email (subject, plain text and HTML).
 function resetEmail(user, link) {
   const name = user.displayName || user.username
   const text = [
@@ -78,6 +81,7 @@ router.post('/forgot-password', asyncRoute(async (req, res) => {
   }
 }))
 
+// Creates a new one-hour reset link for this email's account and emails it.
 async function sendResetLink(email) {
   const user = await usersCollection.findOne({ email }, { projection: { username: 1, displayName: 1, email: 1 } })
   if (!user) return

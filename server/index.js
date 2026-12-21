@@ -97,6 +97,7 @@ app.use((error, req, res, next) => {
   res.status(500).json({ error: 'Something went wrong on the server.' })
 })
 
+// Start the server and listen for requests (port 4000 by default).
 const PORT = process.env.PORT || 4000
 app.listen(PORT, () => {
   console.log(`LocalGems API running on http://localhost:${PORT}`)

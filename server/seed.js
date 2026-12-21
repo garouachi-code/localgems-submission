@@ -45,6 +45,7 @@ const seedLocations = {
   'Quiet Corner Jazz Bar': [10.1625, 36.8030],
   'Mural Alley': [10.1735, 36.7975],
 }
+// Turns a gem's name into its map point, if we have one.
 const pointFor = (name) => (seedLocations[name] ? { type: 'Point', coordinates: seedLocations[name] } : undefined)
 
 for (const spot of seedSpots) {
@@ -56,6 +57,7 @@ for (const spot of seedSpots) {
 const SEEDED = { createdBy: { $exists: false } }
 const UPLOADED_COVER = /^\/api\/images\//
 
+// Adds the 10 original gems to the database.
 async function insertSeed() {
   const now = new Date()
   const result = await spotsCollection.insertMany(seedSpots.map((spot) => ({ ...spot, createdAt: now })))

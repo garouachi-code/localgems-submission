@@ -35,6 +35,7 @@ const cookieOptions = {
   path: '/',
 }
 
+// The current time in seconds (what JWTs use).
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 // The token carries the user's sessionVersion. Bumping that number in the
@@ -51,6 +52,7 @@ export function startSession(res, user, signedInAt = nowSeconds()) {
   res.cookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: IDLE_DAYS * DAY_SECONDS * 1000 })
 }
 
+// Signs the browser out by deleting the session cookie.
 export function endSession(res) {
   res.clearCookie(SESSION_COOKIE, cookieOptions)
 }

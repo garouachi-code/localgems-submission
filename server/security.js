@@ -10,6 +10,7 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,ht
   .map((origin) => origin.trim().replace(/\/$/, ''))
   .filter(Boolean)
 
+// True when the request comes from a website we trust.
 function isAllowedOrigin(origin, req) {
   if (allowedOrigins.includes(origin)) return true
   try {
@@ -35,6 +36,7 @@ export const corsOptions = {
 // CSRF needs a victim's browser.
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
+// Blocks data-changing requests (POST, PATCH…) sent from other websites.
 export function sameOriginWrites(req, res, next) {
   if (!UNSAFE_METHODS.has(req.method)) return next()
 

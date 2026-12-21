@@ -16,9 +16,12 @@ const MAX_PAGE = 24
 const SAME_UPLOAD_MS = 2 * 60 * 1000 // a gem's own photo is stored moments after the gem
 const LIKEABLE = { spot: spotsCollection, photo: imagesCollection }
 
+// True when id a was created after id b (ObjectIds grow over time).
 const newer = (a, b) => a.toHexString() > b.toHexString()
+// When a document was created (falls back to the time inside its _id).
 const createdAtOf = (doc) => doc.createdAt ?? doc._id.getTimestamp()
 
+// True when the photo was uploaded together with its gem (so it isn't a separate post).
 function isGemsOwnPhoto(photo, spot) {
   return Boolean(
     spot.createdBy && photo.createdBy?.equals(spot.createdBy)
@@ -166,5 +169,6 @@ async function setLike(req, res, liked) {
   res.json({ liked, likeCount })
 }
 
+// Like / unlike a gem or photo post.
 router.put('/likes/:type/:id', requireAuth, asyncRoute((req, res) => setLike(req, res, true)))
 router.delete('/likes/:type/:id', requireAuth, asyncRoute((req, res) => setLike(req, res, false)))

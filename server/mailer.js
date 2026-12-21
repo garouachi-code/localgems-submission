@@ -24,6 +24,7 @@ if (!transport && isProduction) {
 
 export const canSendEmail = Boolean(transport)
 
+// Sends one email, or prints it in the console when no SMTP is set up.
 export async function sendMail({ to, subject, text, html }) {
   if (!transport) {
     if (isProduction) {

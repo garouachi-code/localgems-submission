@@ -12,6 +12,7 @@ export const router = Router()
 // Everything here is about the signed-in user's own account.
 router.use(requireAuth)
 
+// True when the password typed matches the account's saved hash.
 async function passwordMatches(user, password) {
   return typeof password === 'string' && password.length > 0 && bcrypt.compare(password, user.passwordHash)
 }

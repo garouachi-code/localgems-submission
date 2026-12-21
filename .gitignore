@@ -5,3 +5,6 @@
 # OS files
 .DS_Store
 Thumbs.db
+
+# Skill lock file (Claude Code tooling)
+skills-lock.json

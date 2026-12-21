@@ -20,6 +20,7 @@ export const LIMITS = {
 export const AVATAR_MAX_CHARS = 200_000
 export const AVATAR_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/
 
+// Builds "That email/username is already taken." from a duplicate-key error.
 export function messageForDuplicate(error) {
   const field = error.keyPattern?.email ? 'email' : 'username'
   return `That ${field} is already taken.`
